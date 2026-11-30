@@ -4,7 +4,7 @@ import { columnCount, modeTiles, openSetup, setupScreen } from '../support/scree
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
-/** Tablet layouts: tablets in portrait (700px wide and up) and in landscape (900px wide and up). */
+/** Tablet layouts: tablets in portrait (700px wide and up) and in landscape (900px wide and up, over 520px tall: a large phone held sideways keeps the phone layout). */
 const onTabletLayout = (device: Device) => device.kind === 'tablet'
 const onTabletLandscape = (device: Device) => onTabletLayout(device) && device.orientation === 'landscape'
 

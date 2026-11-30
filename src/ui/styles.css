@@ -1,3 +1,13 @@
+/*
+ * Breakpoints. Media queries can't read custom properties, so they are spelt out in each rule:
+ * - phones: under 480px wide, the compact layout; held sideways (landscape, 520px tall at most),
+ *   the landscape match layout with tighter spacing;
+ * - tablet layouts: portrait from 700px wide, or landscape from 900px wide and over 520px tall
+ *   (min-height: 521px), so a large phone held sideways keeps the phone layouts:
+ *     (orientation: portrait) and (min-width: 700px),
+ *     (orientation: landscape) and (min-width: 900px) and (min-height: 521px)
+ * - a landscape screen under 900px wide and over 520px tall (a small tablet) keeps the stacked layout.
+ */
 :root {
   --bg: #0b0d12;
   --bg2: #0e1118;
@@ -109,16 +119,18 @@ h1, h2, p { margin: 0; }
 .hero p { color: var(--muted); }
 .lang { position: absolute; right: 0; top: 0; padding: 6px 12px; border-radius: 12px; background: var(--card); font-family: var(--mono); border: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; color: var(--muted); }
 
-/* Tablet layouts (portrait from 700px wide, landscape from 900px wide): setup and history widen. */
-@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
+/* Tablet layouts: setup and history widen; the history's cards go in two columns, under the full-width bar and tabs. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
   .screen.setup, .screen.history { max-width: 900px; }
+  .screen.history { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .screen.history > :not(.hcard) { grid-column: 1 / -1; }
 }
 /*
  * Tablets in landscape: setup in two columns. The first card (the game mode,
  * or the players) fills the left column; the options and the start stack on
  * the right. The last row takes up whatever height the left card needs more.
  */
-@media (orientation: landscape) and (min-width: 900px) {
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
   .screen.setup { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto repeat(5, auto) 1fr; column-gap: 16px; }
   .screen.setup > * { grid-column: 2; }
   .screen.setup > header { grid-column: 1 / -1; }
@@ -364,10 +376,10 @@ body { overscroll-behavior-y: none; }
   .pad__grid button { height: 48px; }
 }
 
-/* Landscape: phones held sideways (under 520px tall), tablets and desktops (900px wide and up).
+/* Landscape: phones held sideways (520px tall at most), tablets and desktops (900px wide and up, over 520px tall).
    Scoreboard and turn on the left, the input on the right at full height. The match screen
    fits the viewport: only the scoreboard scrolls, on its own, when it overflows. */
-@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (min-width: 900px) {
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
   .screen.game {
     max-width: none; height: 100dvh; min-height: 0; overflow: hidden;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -475,7 +487,7 @@ body { overscroll-behavior-y: none; }
 /* ---------- tablet layouts: readable from the oche ---------- */
 /* Tablets in either orientation (not phones held sideways): the remaining score, the thrower and
    the dart slots grow about 1.5×, fluidly. Body text and labels keep their scale. */
-@media (orientation: landscape) and (min-width: 900px) and (min-height: 521px), (orientation: portrait) and (min-width: 700px) {
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
   .screen.game .orbit__ring { width: clamp(280px, 38vmin, 380px); }
   .screen.game .orbit__center { padding: 0 12%; }
   .screen.game .orbit__score { font-size: clamp(6.5rem, 11vmin, 8rem); }
@@ -549,11 +561,6 @@ button.team-badge { min-height: 44px; }
 .statline span { align-self: start; }
 .history__empty { text-align: center; padding: 32px 8px; }
 .history .topbar > span, .setup .topbar > span { width: 44px; }
-/* Tablet layouts: the history's cards in two columns, under the full-width bar and tabs. */
-@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
-  .screen.history { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .screen.history > :not(.hcard) { grid-column: 1 / -1; }
-}
 
 /* Progress bar: Around the Clock, 321 */
 .progress { height: 6px; border-radius: 99px; background: rgb(255 255 255 / 0.1); overflow: hidden; margin: 4px 0; }
@@ -631,8 +638,8 @@ button.team-badge { min-height: 44px; }
 .mode--folded .mode__change { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 8px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 700; color: var(--accent); background: rgb(198 255 61 / 0.1); white-space: nowrap; }
 .modes { animation: fade 0.2s; }
 @media (min-width: 520px) { .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* Tablet layouts: the same three columns, with larger tiles. */
-@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
+/* Tablet layouts: the same three columns, with larger tiles. After the tiles' own rules, which it overrides. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
   .modes { gap: 10px; }
   .mode { min-height: 124px; padding: 16px 18px; }
   .mode__figure { font-size: 1.5rem; }

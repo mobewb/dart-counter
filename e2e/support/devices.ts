@@ -31,6 +31,8 @@ interface Model {
 }
 
 const PHONE: Model = { name: 'phone', kind: 'phone', width: 390, height: 844 }
+/** A large phone: held sideways, it is over 900px wide but under 520px tall, so it keeps the phone layouts. */
+const LARGE_PHONE: Model = { name: 'large-phone', kind: 'phone', width: 430, height: 932 }
 const TABLETS: Model[] = [
   { name: 'ipad-mini', kind: 'tablet', width: 744, height: 1133 },
   { name: 'ipad-10', kind: 'tablet', width: 820, height: 1180 },
@@ -51,6 +53,7 @@ const bothWays = (model: Model) => [turned(model, 'portrait'), turned(model, 'la
 
 export const devices: Device[] = [
   ...bothWays(PHONE),
+  turned(LARGE_PHONE, 'landscape'),
   ...TABLETS.flatMap(bothWays),
   // Landscape, but under 900px wide and over 520px tall: between the landscape layout's bounds.
   { name: 'small-tablet-landscape', kind: 'small-tablet', orientation: 'landscape', viewport: { width: 800, height: 600 } },
