@@ -39,6 +39,7 @@ Every mode can be played solo (each player for themselves) or in **teams** — s
 
 ## 2. Match setup
 
+- **Two steps** — setup is two short forms in sequence, so each fits on a phone screen. The first picks the game and its settings (start score, rules, max rounds, sound) and ends with *Next: players*. The second sets the players, teams and who starts, under a bar naming the game (and start score for X01) with a *Back* button to the first step; it ends with *Throw!*. Going back keeps everything entered, with the game selector folded to the picked mode. The *History* link and the language button are on the first step.
 - **Game selector** — switch between X01, Cricket, Crazy Cricket, Around the Clock, Killer and 321; a short rules hint is shown for every mode but X01. The highlight slides to the picked mode. When the setup screen is pre-filled from a previous match, the selector is folded to the picked mode with a *Change* button; tapping a mode in the grid picks it and folds it again. On a first visit the grid is open.
 - **Players** — 1 to 8 players, with a stepper to add or remove players.
 - **Player names** — optional, up to 16 characters. Empty names default to "Player N" / "Joueur N".

@@ -463,7 +463,7 @@ button.team-badge { min-height: 44px; }
 .history, .setup { align-content: start; }
 .statline span { align-self: start; }
 .history__empty { text-align: center; padding: 32px 8px; }
-.history .topbar > span { width: 44px; }
+.history .topbar > span, .setup .topbar > span { width: 44px; }
 
 /* Progress bar: Around the Clock, 321 */
 .progress { height: 6px; border-radius: 99px; background: rgb(255 255 255 / 0.1); overflow: hidden; margin: 4px 0; }

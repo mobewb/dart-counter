@@ -54,6 +54,9 @@ function Stepper({ label, value, min, max, step = 1, format = String, onChange }
 
 const DEFAULT_MAX_ROUNDS = 20
 
+/** The setup's two forms, shown one after the other. */
+type Step = 'game' | 'players'
+
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
 
 /** Calls `onCode` when the Konami code is typed. */
@@ -108,6 +111,24 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
   const [teams, setTeams] = useState(() => assignmentOf(initial?.teams, names.length))
   // The side drawn to throw first, as a side index; 0 (the first side) by default.
   const [starter, setStarter] = useState(0)
+  // The setup is two short forms in sequence: the game and its settings, then the players.
+  const [step, setStep] = useState<Step>('game')
+  // Once the players step is reached, the mode is settled: coming back shows it folded.
+  const [modeSettled, setModeSettled] = useState(false)
+  // The tapped Next or Back button goes away with its step, so focus moves to the new step's heading.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const moved = useRef(false)
+  useEffect(() => {
+    if (!moved.current) return
+    moved.current = false
+    heading.current?.focus()
+  }, [step])
+  const goTo = (next: Step) => {
+    if (next === 'players') setModeSettled(true)
+    moved.current = true
+    setStep(next)
+    window.scrollTo(0, 0)
+  }
 
   const resize = (count: number) => {
     setNames((prev) => Array.from({ length: count }, (_, i) => prev[i] ?? ''))
@@ -168,6 +189,67 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
     ))
   }
 
+  if (step === 'players') {
+    return (
+      <main className="screen setup">
+        <header className="topbar">
+          <button className="ghost" onClick={() => goTo('game')} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
+          <h1 ref={heading} tabIndex={-1} className="topbar__info"><strong>{t(registry[kind].label)}</strong>{kind === 'x01' && <span>{startScore}</span>}</h1>
+          <span />
+        </header>
+
+        <section className="card">
+          <div className="card__row">
+            <h2>{t('players')}</h2>
+            <Stepper label={t('players')} value={names.length} min={1} max={8} onChange={resize} />
+          </div>
+          <div className="names">
+            {names.map((name, i) => (
+              <div key={i} className="name-row">
+                <input
+                  value={name}
+                  maxLength={16}
+                  aria-label={`${t('playerName')} ${i + 1}`}
+                  placeholder={`${t('player')} ${i + 1}`}
+                  onChange={(e) => setNames((prev) => prev.map((n, j) => (j === i ? e.target.value : n)))}
+                />
+                {teamMode && (
+                  <button className={`team-badge team-${teams[i]}`} onClick={() => cycleTeam(i)} aria-label={`${displayName(i)}, ${t('team')} ${teams[i]! + 1}. ${t('changeTeam')}`}>
+                    T{teams[i]! + 1}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {!enoughSides && !teamMode && <p className="hint">{t('needTwoPlayers')}</p>}
+          {names.length >= 2 && <Toggle label={t('teams')} checked={teamPlay} onChange={setTeamPlay} />}
+          {teamMode && (
+            <div className="team-summary">
+              {usedTeams.map((team) => (
+                <p key={team}>
+                  <span className={`team-badge team-${team}`}>T{team + 1}</span>
+                  {teams.flatMap((n, i) => (n === team ? [displayName(i)] : [])).join(' & ')}
+                </p>
+              ))}
+              <p className="hint">{canStart ? t('teamsHint') : t('needTwoTeams')}</p>
+            </div>
+          )}
+        </section>
+
+        {sideCount >= 2 && canStart && (
+          <section className="card">
+            <div className="card__row">
+              <h2>{t('whoStarts')}</h2>
+              <button className="draw-btn" onClick={drawStarter}>🎲 {t('drawStarter')}</button>
+            </div>
+            <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', sideName(startingSide))}</p>
+          </section>
+        )}
+
+        <button className="cta" onClick={start} disabled={!canStart}>{t('start')}</button>
+      </main>
+    )
+  }
 
   return (
     <main className="screen setup">
@@ -180,13 +262,13 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
           <Logo className={`hero__logo${spinning ? ' is-spinning' : ''}`} onAnimationEnd={() => setSpinning(false)} />
           {ghost && <span className="hero__ghost" aria-hidden="true">👻</span>}
         </span>
-        <h1>Dart<span>Counter</span></h1>
+        <h1 ref={heading} tabIndex={-1}>Dart<span>Counter</span></h1>
         <p>{t(night ? 'nightTagline' : 'tagline')}</p>
       </header>
 
       <section className="card">
         <h2>{t('game')}</h2>
-        <ModePicker value={kind} onChange={setKind} defaultOpen={!initial} />
+        <ModePicker value={kind} onChange={setKind} defaultOpen={!initial && !modeSettled} />
         {hint && <p className="hint">{t(hint)}</p>}
       </section>
 
@@ -194,54 +276,6 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
         <section className="card">
           <h2>{t('startScore')}</h2>
           <SegControl label={t('startScore')} options={SCORES.map((s) => ({ value: s, label: String(s) }))} value={startScore} onChange={setStartScore} />
-        </section>
-      )}
-
-      <section className="card">
-        <div className="card__row">
-          <h2>{t('players')}</h2>
-          <Stepper label={t('players')} value={names.length} min={1} max={8} onChange={resize} />
-        </div>
-        <div className="names">
-          {names.map((name, i) => (
-            <div key={i} className="name-row">
-              <input
-                value={name}
-                maxLength={16}
-                aria-label={`${t('playerName')} ${i + 1}`}
-                placeholder={`${t('player')} ${i + 1}`}
-                onChange={(e) => setNames((prev) => prev.map((n, j) => (j === i ? e.target.value : n)))}
-              />
-              {teamMode && (
-                <button className={`team-badge team-${teams[i]}`} onClick={() => cycleTeam(i)} aria-label={`${displayName(i)}, ${t('team')} ${teams[i]! + 1}. ${t('changeTeam')}`}>
-                  T{teams[i]! + 1}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-        {!enoughSides && !teamMode && <p className="hint">{t('needTwoPlayers')}</p>}
-        {names.length >= 2 && <Toggle label={t('teams')} checked={teamPlay} onChange={setTeamPlay} />}
-        {teamMode && (
-          <div className="team-summary">
-            {usedTeams.map((team) => (
-              <p key={team}>
-                <span className={`team-badge team-${team}`}>T{team + 1}</span>
-                {teams.flatMap((n, i) => (n === team ? [displayName(i)] : [])).join(' & ')}
-              </p>
-            ))}
-            <p className="hint">{canStart ? t('teamsHint') : t('needTwoTeams')}</p>
-          </div>
-        )}
-      </section>
-
-      {sideCount >= 2 && canStart && (
-        <section className="card">
-          <div className="card__row">
-            <h2>{t('whoStarts')}</h2>
-            <button className="draw-btn" onClick={drawStarter}>🎲 {t('drawStarter')}</button>
-          </div>
-          <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', sideName(startingSide))}</p>
         </section>
       )}
 
@@ -287,7 +321,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
         <Toggle label={t('vibration')} checked={settings.haptics} onChange={(haptics) => onSettings({ ...settings, haptics })} />
       </section>
 
-      <button className="cta" onClick={start} disabled={!canStart}>{t('start')}</button>
+      <button className="cta" onClick={() => goTo('players')}>{t('nextPlayers')} →</button>
     </main>
   )
 }
