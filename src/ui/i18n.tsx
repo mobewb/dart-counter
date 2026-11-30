@@ -305,7 +305,7 @@ const dict = {
     nightTagline: 'Dernière tournée ? Encore une manche.',
     allAchievements: 'Tous les succès',
     changeMode: 'Changer',
-    nextPlayers: 'Joueurs ->',
+    nextPlayers: 'Joueurs',
     switchLanguage: 'Langue : français. Passer en anglais',
     nobodyYet: 'personne pour l\'instant',
     whoStarts: 'Qui commence',
