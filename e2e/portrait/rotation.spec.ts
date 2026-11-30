@@ -1,10 +1,11 @@
+import { isTabletPortrait } from '../support/devices'
 import { expectNoHorizontalOverflow, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
 import { matchScreen, startX01 } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
 // Turning a tablet mid-match: the match goes on, the layout follows the orientation.
-test.skip(({ device }) => device.kind !== 'tablet' || device.orientation !== 'portrait', 'tablet portrait')
+test.skip(({ device }) => !isTabletPortrait(device), 'tablet portrait')
 
 test('rotating mid-match keeps the current match and switches the layout', async ({ page, device }, testInfo) => {
   await startX01(page)

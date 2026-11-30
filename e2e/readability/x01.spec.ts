@@ -1,12 +1,12 @@
 import type { Browser, Page } from '@playwright/test'
-import { phonePortrait } from '../support/devices'
+import { isTablet, phonePortrait } from '../support/devices'
 import { boxOf, expectInViewport, expectNoPageScroll } from '../support/geometry'
 import { matchScreen, startX01 } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
 // Readable from the oche: on tablet layouts the remaining score, the thrower and the dart slots grow about 1.5×.
-test.skip(({ device }) => device.kind !== 'tablet', 'tablet layouts')
+test.skip(({ device }) => !isTablet(device), 'tablet layouts')
 
 /** "About 1.5×" the phone's size, with room for rounding and fluid sizes. */
 const MIN_GROWTH = 1.3

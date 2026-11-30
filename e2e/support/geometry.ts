@@ -39,11 +39,17 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(scrollWidth, 'the page overflows horizontally').toBeLessThanOrEqual(clientWidth + SLACK)
 }
 
+/** The viewport's size; the page must have one. */
+function viewportOf(page: Page) {
+  const viewport = page.viewportSize()
+  if (!viewport) throw new Error('The page has no viewport')
+  return viewport
+}
+
 /** The element is fully inside the viewport, at the current scroll position. */
 export async function expectInViewport(locator: Locator) {
   const box = await boxOf(locator)
-  const viewport = locator.page().viewportSize()
-  if (!viewport) throw new Error('The page has no viewport')
+  const viewport = viewportOf(locator.page())
   const where = `${locator} at ${describe(box)} in ${viewport.width}×${viewport.height}`
   expect(box.x, `${where}: cut off on the left`).toBeGreaterThanOrEqual(-SLACK)
   expect(box.y, `${where}: cut off at the top`).toBeGreaterThanOrEqual(-SLACK)
@@ -77,9 +83,30 @@ export async function expectInside(inner: Locator, outer: Locator) {
 
 /** The element's centre is on its container's vertical centre line. */
 export async function expectCentredIn(inner: Locator, outer: Locator, tolerance = 2) {
-  const [a, b] = [await boxOf(inner), await boxOf(outer)]
-  const offset = a.x + a.width / 2 - (b.x + b.width / 2)
-  expect(Math.abs(offset), `${inner} is ${offset.toFixed(1)}px off centre in ${outer}`).toBeLessThanOrEqual(tolerance)
+  expectCentred(await boxOf(inner), await boxOf(outer), `${inner} in ${outer}`, tolerance)
+}
+
+/** The element is no wider than `max` and centred on the screen. */
+export async function expectCappedAndCentred(locator: Locator, max: number, tolerance = 2) {
+  const box = await boxOf(locator)
+  const { width, height } = viewportOf(locator.page())
+  expect(box.width, `${locator} is ${Math.round(box.width)}px wide`).toBeLessThanOrEqual(max + SLACK)
+  expectCentred(box, { x: 0, y: 0, width, height }, `${locator} on the screen`, tolerance)
+}
+
+/** How many columns the elements are laid out in: their distinct left edges. */
+export async function columnCount(items: Locator) {
+  const lefts: number[] = []
+  for (const item of await items.all()) {
+    const { x } = await boxOf(item)
+    if (!lefts.some((left) => Math.abs(left - x) <= SLACK)) lefts.push(x)
+  }
+  return lefts.length
+}
+
+function expectCentred(inner: Box, outer: Box, what: string, tolerance: number) {
+  const offset = inner.x + inner.width / 2 - (outer.x + outer.width / 2)
+  expect(Math.abs(offset), `${what}: ${offset.toFixed(1)}px off centre`).toBeLessThanOrEqual(tolerance)
 }
 
 async function pageExtent(page: Page) {

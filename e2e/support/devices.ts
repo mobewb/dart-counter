@@ -59,5 +59,12 @@ export const devices: Device[] = [
   { name: 'small-tablet-landscape', kind: 'small-tablet', orientation: 'landscape', viewport: { width: 800, height: 600 } },
 ]
 
+/** The device gets the tablet layouts of spec #10, in either orientation. */
+export const isTablet = (device: Device) => device.kind === 'tablet'
+/** A tablet held upright: the tablet portrait layout. */
+export const isTabletPortrait = (device: Device) => isTablet(device) && device.orientation === 'portrait'
+/** A tablet held sideways: the shared landscape layout, two columns. */
+export const isTabletLandscape = (device: Device) => isTablet(device) && device.orientation === 'landscape'
+
 /** The phone in portrait: the reference the tablet layouts are compared with. */
 export const phonePortrait = turned(PHONE, 'portrait')

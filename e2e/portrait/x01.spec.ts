@@ -1,10 +1,11 @@
+import { isTabletPortrait } from '../support/devices'
 import { boxOf, expectInViewport, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
 import { matchScreen, startX01, useKeypad } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
 // The tablet portrait match screen: scoreboard and turn side by side, a large dartboard below.
-test.skip(({ device }) => device.kind !== 'tablet' || device.orientation !== 'portrait', 'tablet portrait')
+test.skip(({ device }) => !isTabletPortrait(device), 'tablet portrait')
 
 /** About 600px across: well over the phone's board, which is capped at 440px. */
 const MIN_BOARD_SIZE = 560

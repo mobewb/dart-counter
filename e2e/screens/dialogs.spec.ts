@@ -1,5 +1,6 @@
+import { expectCappedAndCentred } from '../support/geometry'
 import { startX01 } from '../support/match'
-import { expectCappedAndCentred, finishClockMatch, openQuitDialog, openSetup, winnerOverlay } from '../support/screens'
+import { finishClockMatch, openQuitDialog, openSetup, winnerOverlay } from '../support/screens'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 

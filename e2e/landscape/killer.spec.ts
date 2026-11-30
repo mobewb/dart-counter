@@ -1,10 +1,11 @@
+import { isTabletLandscape } from '../support/devices'
 import { expectInViewport, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
 import { matchScreen, startKiller } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { test } from '../support/test'
 
 // The shared landscape layout: tablets held sideways (the phone is covered by its regression tests).
-test.skip(({ device }) => device.kind !== 'tablet' || device.orientation !== 'landscape', 'tablet landscape layout')
+test.skip(({ device }) => !isTabletLandscape(device), 'tablet landscape layout')
 
 test.beforeEach(async ({ page }) => {
   await startKiller(page, { players: 4 })

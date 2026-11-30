@@ -1,10 +1,11 @@
+import { isTablet } from '../support/devices'
 import { boxOf, expectCentredIn, expectInViewport, expectNoPageScroll } from '../support/geometry'
 import { matchScreen, startX01, useKeypad } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
 // The keypad on tablet layouts: capped in width, centred in its column, with tall buttons.
-test.skip(({ device }) => device.kind !== 'tablet', 'tablet layouts')
+test.skip(({ device }) => !isTablet(device), 'tablet layouts')
 
 /** "About 520px wide", with room for rounding. */
 const MAX_KEYPAD_WIDTH = 530

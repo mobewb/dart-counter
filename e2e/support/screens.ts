@@ -1,15 +1,11 @@
-import { expect, type Locator, type Page } from '@playwright/test'
-import { boxOf } from './geometry'
-import { matchScreen, startMatch } from './match'
+import { expect, type Page } from '@playwright/test'
+import { matchScreen, startMatch, useKeypad } from './match'
 
 /**
  * Reaches the screens around a match through the UI, the way a player does:
  * setup, the match history, the winner overlay and the confirm dialog.
  * Nothing is seeded through storage.
  */
-
-/** Rounding slack, in CSS pixels, for sub-pixel layouts. */
-const SLACK = 1
 
 /** Opens setup on a fresh browser: the game step, with every game mode shown. */
 export async function openSetup(page: Page) {
@@ -23,7 +19,7 @@ export function setupScreen(page: Page) {
   const card = (heading: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
   return {
     /** The game mode card: the game mode picker and its hint. */
-    game: card('Game'),
+    gameMode: card('Game'),
     /** The option cards beside it: X01's start score first. */
     startScore: card('Start score'),
     maxRounds: card('Max rounds'),
@@ -50,8 +46,7 @@ export async function finishClockMatch(page: Page) {
 /** From a fresh Around the Clock match, hits the whole sequence. */
 async function playClockToTheEnd(page: Page) {
   const screen = matchScreen(page)
-  await page.getByRole('radiogroup', { name: 'Input' }).getByRole('radio', { name: 'Pad' }).click()
-  await expect(screen.keypad).toBeVisible()
+  await useKeypad(page)
   for (let segment = 1; segment <= 20; segment++) {
     await screen.keypad.getByRole('button', { name: String(segment), exact: true }).click()
   }
@@ -89,24 +84,4 @@ export async function openQuitDialog(page: Page) {
   const card = page.getByRole('dialog', { name: 'Quit this match?' }).locator(':scope > div')
   await expect(card).toBeVisible()
   return card
-}
-
-/** How many columns the elements are laid out in: their distinct left edges. */
-export async function columnCount(items: Locator) {
-  const lefts: number[] = []
-  for (const item of await items.all()) {
-    const { x } = await boxOf(item)
-    if (!lefts.some((left) => Math.abs(left - x) <= SLACK)) lefts.push(x)
-  }
-  return lefts.length
-}
-
-/** The element is no wider than `max` and centred on the screen. */
-export async function expectCappedAndCentred(locator: Locator, max: number, tolerance = 2) {
-  const box = await boxOf(locator)
-  const viewport = locator.page().viewportSize()
-  if (!viewport) throw new Error('The page has no viewport')
-  expect(box.width, `${locator} is ${Math.round(box.width)}px wide`).toBeLessThanOrEqual(max + SLACK)
-  const offset = box.x + box.width / 2 - viewport.width / 2
-  expect(Math.abs(offset), `${locator} is ${offset.toFixed(1)}px off the screen's centre`).toBeLessThanOrEqual(tolerance)
 }

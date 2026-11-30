@@ -1,10 +1,11 @@
+import { isTabletPortrait } from '../support/devices'
 import { boxOf, expectInViewport, expectNoPageScroll, expectStacked } from '../support/geometry'
 import { matchScreen, startCricket, startMatch } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
 
 // The tablet portrait Cricket match screen: the score table takes the full width, the turn below it.
-test.skip(({ device }) => device.kind !== 'tablet' || device.orientation !== 'portrait', 'tablet portrait')
+test.skip(({ device }) => !isTabletPortrait(device), 'tablet portrait')
 
 /** Bigger than the phone's board, which is capped at 440px. */
 const MIN_BOARD_SIZE = 440
