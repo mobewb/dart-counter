@@ -1,0 +1,77 @@
+# Dart Counter
+
+A mobile-first dart scoring web app. Pick a game, enter the players, and tap the dartboard (or a keypad) to record each dart. Rules, scores and stats are computed for you.
+
+- **Six game modes:** X01 (301 / 501 / 701), Cricket, Crazy Cricket, Around the Clock, Killer and 321
+- **Solo or team play** for 1 to 8 players
+- **Undo** any dart, and the match is **resumed** after a refresh or restart
+- **Match history** and per-player career stats (average, 180s, checkout rate, MPR…)
+- **Achievements**, a darts caller, and a few hidden easter eggs
+- **English and French**
+- **Works offline** and can be installed on a phone's home screen
+- **No backend:** all data stays in the browser (IndexedDB and `localStorage`)
+
+See [FEATURES.md](FEATURES.md) for the full rules and features of each mode.
+
+## Getting started
+
+Requirements: Node.js 24 (the version used in CI).
+
+```sh
+npm install
+npm run dev
+```
+
+Then open the URL that Vite prints.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Type-check and build for production (into `dist/`) |
+| `npm run preview` | Preview the production build |
+| `npm run typecheck` | Type-check only |
+| `npm test` | Run the unit tests (Vitest) |
+
+## Tech stack
+
+React 19, TypeScript, Vite and Vitest. The only runtime dependencies are `react` and `react-dom`.
+
+## Architecture
+
+A lightweight domain-driven design. Dependencies point inward: `ui → application → domain`, and `infrastructure → application`.
+
+```
+src/
+├── domain/          Pure, deterministic game rules, one folder per game mode
+├── application/     Use cases: match, setup, persistence, history, achievements, caller
+├── infrastructure/  Browser adapters: IndexedDB, preferences, service worker
+└── ui/              React screens, dartboard, keypad and one view per game mode
+```
+
+Key ideas:
+
+- **The dart log is the source of truth:** a match is its config plus the darts thrown, and its state is derived by replaying them. Undo replays one dart fewer.
+- **One contract per game mode:** adding a mode means implementing `GameMode`, one application mode module and one view.
+- **Teams are sides:** the rules score sides, where a side is one player or a team.
+
+Further reading:
+
+- [GLOSSARY.md](GLOSSARY.md): the domain vocabulary used in code, docs and commits
+- [docs/adr/](docs/adr/): architecture decision records
+- [FEATURES.md § Technical overview](FEATURES.md#16-technical-overview): the detailed source layout
+
+## Contributing
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Git hooks are managed by [prek](https://github.com/j178/prek), installed through [mise](https://mise.jdx.dev/):
+
+```sh
+mise install
+prek install
+```
+
+The hooks run basic file checks, the type-check, the tests and the commit message check. CI runs the same hooks on every push and pull request.
+
+## Deployment
+
+- **GitHub Pages** (`.github/workflows/pages.yml`): `main` is served at the site root and `develop` under `/develop/`, each with its own storage.
+- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch.
