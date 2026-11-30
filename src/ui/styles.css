@@ -489,11 +489,12 @@ body { overscroll-behavior-y: none; }
   .screen.game .pad__grid button { height: 64px; font-size: 1.35rem; }
 }
 /* Portrait: the turn beside the scoreboard is as tall as it. The thrower stays on top and
-   the dart slots, taller still, take the middle of the space left, instead of leaving it empty. */
+   the dart slots, taller still, take the middle of the space left, instead of leaving it empty.
+   Not in Cricket or Killer: their turn spans the width below the scoreboard, which needs the height. */
 @media (orientation: portrait) and (min-width: 700px) {
-  .screen.game > .turn { grid-template-rows: auto minmax(0, 1fr); }
-  .screen.game > .turn > .slots { align-self: center; }
-  .screen.game .slot { height: clamp(72px, 13vmin, 136px); font-size: clamp(1.8rem, 4vmin, 2.6rem); }
+  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) > .turn { grid-template-rows: auto minmax(0, 1fr); }
+  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) > .turn > .slots { align-self: center; }
+  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) .slot { height: clamp(72px, 13vmin, 136px); font-size: clamp(1.8rem, 4vmin, 2.6rem); }
 }
 
 /* ---------- prominent undo ---------- */
