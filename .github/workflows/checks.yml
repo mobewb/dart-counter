@@ -1,7 +1,8 @@
 name: Checks
 
 # The prek hooks of .pre-commit-config.yaml (formatting, typecheck, tests) on
-# every push and pull request, plus the commit message check on new commits.
+# every push and pull request, plus the commit message check on new commits,
+# and the browser tests in their own job.
 on:
   push:
   pull_request:
@@ -45,3 +46,26 @@ jobs:
             scripts/check-commit-msg.sh "$RUNNER_TEMP/msg" || status=1
           done
           exit $status
+
+  # The browser tests (Playwright) against the production preview build, on
+  # every device of the matrix. Kept out of the prek hooks, which stay fast.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      # The screenshots of each scenario, for human review.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-screenshots
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
