@@ -85,6 +85,7 @@ export function cricketRecordChips(record: CricketRecord): string[] {
 export const cricketView: ModeView<'cricket'> = {
   label: 'cricket',
   hint: 'cricketHint',
+  limitHint: 'cricketLimitHint',
   result: { label: 'points', format: String },
   useView: useCricketView,
   details: cricketDetails,
