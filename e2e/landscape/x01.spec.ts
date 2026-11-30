@@ -1,5 +1,5 @@
 import { isTabletLandscape } from '../support/devices'
-import { boxOf, expectInViewport, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
+import { boxOf, expectInViewport, expectNoPageScroll, expectSideBySide, expectStacked, viewportOf } from '../support/geometry'
 import { matchScreen, startX01 } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the scoreboard and the turn sit left of a full-height input, with no page scroll', async ({ page }, testInfo) => {
   const screen = matchScreen(page)
-  const viewport = page.viewportSize()!
+  const viewport = viewportOf(page)
 
   await expectStacked(screen.topbar, screen.scoreboard)
   await expectStacked(screen.scoreboard, screen.turn)

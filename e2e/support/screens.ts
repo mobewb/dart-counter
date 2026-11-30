@@ -79,7 +79,7 @@ export const historyMatches = (page: Page) => page.getByRole('article')
 export async function openQuitDialog(page: Page) {
   const screen = matchScreen(page)
   await screen.miss.click()
-  await page.getByRole('button', { name: 'Quit' }).click()
+  await screen.quit.click()
   // The native dialog fills the screen as its own backdrop; the card is what the player sees.
   const card = page.getByRole('dialog', { name: 'Quit this match?' }).locator(':scope > div')
   await expect(card).toBeVisible()
