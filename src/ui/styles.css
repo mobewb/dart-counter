@@ -412,6 +412,32 @@ body { overscroll-behavior-y: none; }
   .hero__logo { display: none; }
 }
 
+/* ---------- tablet portrait match screen ---------- */
+/* Scoreboard and turn side by side on top, the dartboard below taking the height left over. No page scroll. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .screen.game {
+    max-width: none; height: 100dvh; min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
+  }
+  .screen.game > .topbar { grid-column: 1 / -1; grid-row: 1; }
+  .screen.game > .game__board { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; }
+  .screen.game > .turn { grid-column: 2; grid-row: 2; align-content: start; }
+  .screen.game > .input { grid-column: 1 / -1; grid-row: 3; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .screen.game .board { width: auto; height: 100%; max-width: 100%; }
+  /* The keypad keeps its own height in the space the board would take. */
+  .screen.game .pad { align-self: start; }
+
+  /* Cricket (Crazy Cricket too) and Killer: the scoreboard takes the full width, the turn goes below it.
+     The scoreboard gives way first: it scrolls on its own so the board keeps a usable size. */
+  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) {
+    grid-template-rows: auto minmax(0, auto) auto minmax(min(560px, 50dvh), 1fr);
+  }
+  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .game__board { grid-column: 1 / -1; }
+  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .turn { grid-column: 1 / -1; grid-row: 3; }
+  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .input { grid-row: 4; }
+}
+
 /* ---------- prominent undo ---------- */
 .topbar .undo {
   color: var(--on-accent); font-weight: 700; padding: 9px 16px; border-radius: 14px;
