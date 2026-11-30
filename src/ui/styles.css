@@ -109,6 +109,22 @@ h1, h2, p { margin: 0; }
 .hero p { color: var(--muted); }
 .lang { position: absolute; right: 0; top: 0; padding: 6px 12px; border-radius: 12px; background: var(--card); font-family: var(--mono); border: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; color: var(--muted); }
 
+/* Tablet layouts (portrait from 700px wide, landscape from 900px wide): setup and history widen. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
+  .screen.setup, .screen.history { max-width: 900px; }
+}
+/*
+ * Tablets in landscape: setup in two columns. The first card (the game mode,
+ * or the players) fills the left column; the options and the start stack on
+ * the right. The last row takes up whatever height the left card needs more.
+ */
+@media (orientation: landscape) and (min-width: 900px) {
+  .screen.setup { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto repeat(5, auto) 1fr; column-gap: 16px; }
+  .screen.setup > * { grid-column: 2; }
+  .screen.setup > header { grid-column: 1 / -1; }
+  .screen.setup > header + .card { grid-column: 1; grid-row: 2 / -1; align-self: start; }
+}
+
 /* ---------- game ---------- */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .topbar__info { display: flex; gap: 6px; align-items: baseline; color: var(--muted); font-family: var(--mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -508,6 +524,11 @@ button.team-badge { min-height: 44px; }
 .statline span { align-self: start; }
 .history__empty { text-align: center; padding: 32px 8px; }
 .history .topbar > span, .setup .topbar > span { width: 44px; }
+/* Tablet layouts: the history's cards in two columns, under the full-width bar and tabs. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
+  .screen.history { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .screen.history > :not(.hcard) { grid-column: 1 / -1; }
+}
 
 /* Progress bar: Around the Clock, 321 */
 .progress { height: 6px; border-radius: 99px; background: rgb(255 255 255 / 0.1); overflow: hidden; margin: 4px 0; }
@@ -585,6 +606,14 @@ button.team-badge { min-height: 44px; }
 .mode--folded .mode__change { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 8px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 700; color: var(--accent); background: rgb(198 255 61 / 0.1); white-space: nowrap; }
 .modes { animation: fade 0.2s; }
 @media (min-width: 520px) { .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Tablet layouts: the same three columns, with larger tiles. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) {
+  .modes { gap: 10px; }
+  .mode { min-height: 124px; padding: 16px 18px; }
+  .mode__figure { font-size: 1.5rem; }
+  .mode__name { font-size: 1.1rem; }
+  .mode__tagline { font-size: 0.85rem; }
+}
 
 /* ---------- achievements & easter eggs ---------- */
 /* Toasts: highlights, unlocks and secrets, over everything. */
