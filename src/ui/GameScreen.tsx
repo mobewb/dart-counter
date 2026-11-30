@@ -107,7 +107,7 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
   const quit = () => (dartCount === 0 ? onExit() : setQuitting(true))
 
   return (
-    <main className="screen game">
+    <main className={`screen game${view.wideScoreboard ? ' game--wide-scoreboard' : ''}`}>
       <h1 className="sr-only">{t(view.label)}</h1>
       <header className="topbar" data-testid="topbar" inert={finished}>
         <button className="ghost" onClick={quit} aria-label={t('quit')}>✕<span className="label"> {t('quit')}</span></button>

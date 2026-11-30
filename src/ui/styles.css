@@ -476,12 +476,12 @@ body { overscroll-behavior-y: none; }
 
   /* Cricket (Crazy Cricket too) and Killer: the scoreboard takes the full width, the turn goes below it.
      The scoreboard gives way first: it scrolls on its own so the board keeps a usable size. */
-  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) {
+  .screen.game--wide-scoreboard {
     grid-template-rows: auto minmax(0, auto) auto minmax(min(560px, 50dvh), 1fr);
   }
-  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .game__board { grid-column: 1 / -1; }
-  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .turn { grid-column: 1 / -1; grid-row: 3; }
-  .screen.game:has(> .game__board :is(.cricket, .orbit--hot)) > .input { grid-row: 4; }
+  .screen.game--wide-scoreboard > .game__board { grid-column: 1 / -1; }
+  .screen.game--wide-scoreboard > .turn { grid-column: 1 / -1; grid-row: 3; }
+  .screen.game--wide-scoreboard > .input { grid-row: 4; }
 }
 
 /* ---------- tablet layouts: readable from the oche ---------- */
@@ -504,9 +504,9 @@ body { overscroll-behavior-y: none; }
    the dart slots, taller still, take the middle of the space left, instead of leaving it empty.
    Not in Cricket or Killer: their turn spans the width below the scoreboard, which needs the height. */
 @media (orientation: portrait) and (min-width: 700px) {
-  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) > .turn { grid-template-rows: auto minmax(0, 1fr); }
-  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) > .turn > .slots { align-self: center; }
-  .screen.game:not(:has(> .game__board :is(.cricket, .orbit--hot))) .slot { height: clamp(72px, 13vmin, 136px); font-size: clamp(1.8rem, 4vmin, 2.6rem); }
+  .screen.game:not(.game--wide-scoreboard) > .turn { grid-template-rows: auto minmax(0, 1fr); }
+  .screen.game:not(.game--wide-scoreboard) > .turn > .slots { align-self: center; }
+  .screen.game:not(.game--wide-scoreboard) .slot { height: clamp(72px, 13vmin, 136px); font-size: clamp(1.8rem, 4vmin, 2.6rem); }
 }
 
 /* ---------- prominent undo ---------- */
