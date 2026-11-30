@@ -87,6 +87,7 @@ export const cricketView: ModeView<'cricket'> = {
   hint: 'cricketHint',
   limitHint: 'cricketLimitHint',
   result: { label: 'points', format: String },
+  wideScoreboard: true,
   useView: useCricketView,
   details: cricketDetails,
 }

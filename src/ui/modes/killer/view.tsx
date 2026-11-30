@@ -78,6 +78,7 @@ export const killerView: ModeView<'killer'> = {
   hint: 'killerHint',
   limitHint: 'killerLimitHint',
   result: { label: 'livesTaken', format: String },
+  wideScoreboard: true,
   useView: useKillerView,
   details: killerDetails,
 }

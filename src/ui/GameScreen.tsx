@@ -107,17 +107,17 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
   const quit = () => (dartCount === 0 ? onExit() : setQuitting(true))
 
   return (
-    <main className="screen game">
+    <main className={`screen game${view.wideScoreboard ? ' game--wide-scoreboard' : ''}`}>
       <h1 className="sr-only">{t(view.label)}</h1>
-      <header className="topbar" inert={finished}>
+      <header className="topbar" data-testid="topbar" inert={finished}>
         <button className="ghost" onClick={quit} aria-label={t('quit')}>✕<span className="label"> {t('quit')}</span></button>
         <div className="topbar__info">{info}</div>
         <button className="ghost undo" onClick={undo} disabled={dartCount === 0 || locked} aria-label={t('undo')}>↶<span className="label"> {t('undo')}</span></button>
       </header>
 
-      <div className="game__board" inert={finished}>{board}</div>
+      <div className="game__board" data-testid="scoreboard" inert={finished}>{board}</div>
 
-      <section className="turn" inert={finished}>
+      <section className="turn" data-testid="turn" inert={finished}>
         <div className="turn__head">
           <span className="turn__who">{names[match.thrower]} <small>{t('toThrow')}</small></span>
           {turnExtras}
@@ -142,7 +142,7 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
         {afterTurn}
       </section>
 
-      <section className="input" inert={finished}>
+      <section className="input" data-testid="input" inert={finished}>
         {/* The gold highlight in words; kept mounted so screen readers announce changes. */}
         <div className="sr-only" role="status">
           {aim.length > 0 && `${t(winning.length > 0 ? 'toWin' : 'aimAt')} ${aim.map((d) => spokenDart(d, t)).join(', ')}`}

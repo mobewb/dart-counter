@@ -31,10 +31,11 @@ Then open the URL that Vite prints.
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Type-check only |
 | `npm test` | Run the unit tests (Vitest) |
+| `npm run test:e2e` | Run the browser tests (Playwright) against the production preview build; first install the browser with `npx playwright install chromium` |
 
 ## Tech stack
 
-React 19, TypeScript, Vite and Vitest. The only runtime dependencies are `react` and `react-dom`.
+React 19, TypeScript, Vite, Vitest and Playwright. The only runtime dependencies are `react` and `react-dom`.
 
 ## Architecture
 

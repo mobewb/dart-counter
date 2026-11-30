@@ -1,3 +1,13 @@
+/*
+ * Breakpoints. Media queries can't read custom properties, so they are spelt out in each rule:
+ * - phones: under 480px wide, the compact layout; held sideways (landscape, 520px tall at most),
+ *   the landscape match layout with tighter spacing;
+ * - tablet layouts: portrait from 700px wide, or landscape from 900px wide and over 520px tall
+ *   (min-height: 521px), so a large phone held sideways keeps the phone layouts:
+ *     (orientation: portrait) and (min-width: 700px),
+ *     (orientation: landscape) and (min-width: 900px) and (min-height: 521px)
+ * - a landscape screen under 900px wide and over 520px tall (a small tablet) keeps the stacked layout.
+ */
 :root {
   --bg: #0b0d12;
   --bg2: #0e1118;
@@ -108,6 +118,24 @@ h1, h2, p { margin: 0; }
 .hero h1 span { color: var(--accent); }
 .hero p { color: var(--muted); }
 .lang { position: absolute; right: 0; top: 0; padding: 6px 12px; border-radius: 12px; background: var(--card); font-family: var(--mono); border: 1px solid var(--line); font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+
+/* Tablet layouts: setup and history widen; the history's cards go in two columns, under the full-width bar and tabs. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
+  .screen.setup, .screen.history { max-width: 900px; }
+  .screen.history { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .screen.history > :not(.hcard) { grid-column: 1 / -1; }
+}
+/*
+ * Tablets in landscape: setup in two columns. The first card (the game mode,
+ * or the players) fills the left column; the options and the start stack on
+ * the right. The last row takes up whatever height the left card needs more.
+ */
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
+  .screen.setup { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto repeat(5, auto) 1fr; column-gap: 16px; }
+  .screen.setup > * { grid-column: 2; }
+  .screen.setup > header { grid-column: 1 / -1; }
+  .screen.setup > header + .card { grid-column: 1; grid-row: 2 / -1; align-self: start; }
+}
 
 /* ---------- game ---------- */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -348,15 +376,33 @@ body { overscroll-behavior-y: none; }
   .pad__grid button { height: 48px; }
 }
 
-/* Phones held sideways: scoreboard left, input right. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .screen.game { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: start; column-gap: 16px; }
+/* Landscape: phones held sideways (520px tall at most), tablets and desktops (900px wide and up, over 520px tall).
+   Scoreboard and turn on the left, the input on the right at full height. The match screen
+   fits the viewport: only the scoreboard scrolls, on its own, when it overflows. */
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
+  .screen.game {
+    max-width: none; height: 100dvh; min-height: 0; overflow: hidden;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 50%); grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: start; column-gap: 16px;
+  }
   .screen.game > * { grid-column: 1; }
   .screen.game > .topbar { grid-column: 1 / -1; }
-  .screen.game > .input { grid-column: 2; grid-row: 2 / span 8; position: sticky; top: 8px; }
-  .board { width: min(100%, 440px, 78dvh); }
+  .screen.game > .game__board { grid-row: 2; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .screen.game > .turn { grid-row: 3; }
+  .screen.game > .input { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  /* The board takes the height left over, bounded by the column's width. */
+  .screen.game .board { width: auto; height: 100%; max-width: 100%; min-height: 0; aspect-ratio: 1; }
   .pad__grid button { height: 40px; }
   .targets { --reel-h: 50px; }
+}
+/* Phones held sideways: tighter spacing, so the board keeps as much of the short height as it can. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .screen.game { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .screen.game .topbar .ghost { padding-block: 4px; }
+  .screen.game .input { gap: 6px; }
+  .screen.game .seg-control--small button { padding: 5px; }
+  .screen.game .miss { padding: 7px; }
 }
 
 /* ---------- compact phone layout ---------- */
@@ -410,6 +456,57 @@ body { overscroll-behavior-y: none; }
 @media (max-width: 480px) and (max-height: 700px) {
   .board { width: min(100%, 440px, 40dvh); }
   .hero__logo { display: none; }
+}
+
+/* ---------- tablet portrait match screen ---------- */
+/* Scoreboard and turn side by side on top, the dartboard below taking the height left over. No page scroll. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .screen.game {
+    max-width: none; height: 100dvh; min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
+  }
+  .screen.game > .topbar { grid-column: 1 / -1; grid-row: 1; }
+  .screen.game > .game__board { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; }
+  .screen.game > .turn { grid-column: 2; grid-row: 2; align-content: start; }
+  .screen.game > .input { grid-column: 1 / -1; grid-row: 3; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .screen.game .board { width: auto; height: 100%; max-width: 100%; }
+  /* The keypad keeps its own height in the space the board would take. */
+  .screen.game .pad { align-self: start; }
+
+  /* Cricket (Crazy Cricket too) and Killer: the scoreboard takes the full width, the turn goes below it.
+     The scoreboard gives way first: it scrolls on its own so the board keeps a usable size. */
+  .screen.game--wide-scoreboard {
+    grid-template-rows: auto minmax(0, auto) auto minmax(min(560px, 50dvh), 1fr);
+  }
+  .screen.game--wide-scoreboard > .game__board { grid-column: 1 / -1; }
+  .screen.game--wide-scoreboard > .turn { grid-column: 1 / -1; grid-row: 3; }
+  .screen.game--wide-scoreboard > .input { grid-row: 4; }
+}
+
+/* ---------- tablet layouts: readable from the oche ---------- */
+/* Tablets in either orientation (not phones held sideways): the remaining score, the thrower and
+   the dart slots grow about 1.5×, fluidly. Body text and labels keep their scale. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
+  .screen.game .orbit__ring { width: clamp(280px, 38vmin, 380px); }
+  .screen.game .orbit__center { padding: 0 12%; }
+  .screen.game .orbit__score { font-size: clamp(6.5rem, 11vmin, 8rem); }
+  .screen.game .turn__who { font-size: clamp(1.4rem, 2.6vmin, 1.9rem); }
+  .screen.game .slots { gap: 12px; }
+  .screen.game .slot { height: clamp(64px, 8vmin, 84px); font-size: clamp(1.6rem, 3.2vmin, 2.2rem); }
+
+  /* The keypad: capped and centred in its column rather than stretched, with tall buttons. */
+  .screen.game .pad { width: 100%; max-width: 520px; justify-self: center; align-self: start; }
+  .screen.game .pad__grid { gap: 10px; }
+  .screen.game .pad__grid button { height: 64px; font-size: 1.35rem; }
+}
+/* Portrait: the turn beside the scoreboard is as tall as it. The thrower stays on top and
+   the dart slots, taller still, take the middle of the space left, instead of leaving it empty.
+   Not in Cricket or Killer: their turn spans the width below the scoreboard, which needs the height. */
+@media (orientation: portrait) and (min-width: 700px) {
+  .screen.game:not(.game--wide-scoreboard) > .turn { grid-template-rows: auto minmax(0, 1fr); }
+  .screen.game:not(.game--wide-scoreboard) > .turn > .slots { align-self: center; }
+  .screen.game:not(.game--wide-scoreboard) .slot { height: clamp(72px, 13vmin, 136px); font-size: clamp(1.8rem, 4vmin, 2.6rem); }
 }
 
 /* ---------- prominent undo ---------- */
@@ -541,6 +638,14 @@ button.team-badge { min-height: 44px; }
 .mode--folded .mode__change { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 8px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 700; color: var(--accent); background: rgb(198 255 61 / 0.1); white-space: nowrap; }
 .modes { animation: fade 0.2s; }
 @media (min-width: 520px) { .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Tablet layouts: the same three columns, with larger tiles. After the tiles' own rules, which it overrides. */
+@media (orientation: portrait) and (min-width: 700px), (orientation: landscape) and (min-width: 900px) and (min-height: 521px) {
+  .modes { gap: 10px; }
+  .mode { min-height: 124px; padding: 16px 18px; }
+  .mode__figure { font-size: 1.5rem; }
+  .mode__name { font-size: 1.1rem; }
+  .mode__tagline { font-size: 0.85rem; }
+}
 
 /* ---------- achievements & easter eggs ---------- */
 /* Toasts: highlights, unlocks and secrets, over everything. */

@@ -43,6 +43,11 @@ export interface ModeView<K extends GameModeId> {
   limitHint: Key
   /** Keep the screen on during the match. */
   keepAwake?: boolean
+  /**
+   * The scoreboard lists every side at full size (Cricket's table, Killer's lives), so on a tablet
+   * in portrait it takes the screen's full width, the turn going below it.
+   */
+  wideScoreboard?: boolean
   /** The headline stat of each player on the winner screen. */
   result: { label: Key; format: (value: number) => string }
   useView(props: ViewProps<K>): View

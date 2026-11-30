@@ -243,7 +243,7 @@ Everything is stored on the device, in the browser; nothing is sent anywhere.
 
 | Area | Details |
 | --- | --- |
-| Stack | React 19, TypeScript, Vite, Vitest |
+| Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests) |
 | Dependencies | Only `react` and `react-dom` at runtime |
 | Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
 | Backend | None — fully static front-end |
@@ -297,7 +297,7 @@ Design notes:
 - **Deterministic Crazy Cricket** — the reroll pool is dealt before the match starts, so replaying the log always yields the same targets.
 - **One contract per game mode** — adding a mode means implementing `GameMode`, one application mode module and one view ([ADR-006](docs/adr/006-mode-modules-and-one-replayed-match.md)).
 - **Teams are sides** — the game rules score *sides*; a side is one player or a team. Who throws within a team is derived from the dart log, so undo, resume and history work unchanged ([ADR-005](docs/adr/005-teams-are-sides.md)).
-- **Tests** — unit tests for each game mode, a contract suite run against every mode, and use-case tests.
+- **Tests** — unit tests for each game mode, a contract suite run against every mode, and use-case tests; browser tests (`e2e/`) check the layouts on a matrix of phones and tablets in both orientations.
 
 ## 17. Build, test and deploy
 
@@ -308,5 +308,6 @@ Design notes:
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Type-check only |
 | `npm test` | Run the unit tests |
+| `npm run test:e2e` | Run the browser tests (Playwright) on the device matrix, against the production preview build |
 
-CI/CD: the app is type-checked, tested and built on every push. **GitHub Pages** (`.github/workflows/pages.yml`) deploys `main` at the site root and `develop` under `/develop/`, each with its own storage. **GitLab Pages** (`.gitlab-ci.yml`) deploys the default branch.
+CI/CD: the app is type-checked, tested and built on every push; the `e2e` job of `.github/workflows/checks.yml` runs the browser tests and uploads their screenshots. **GitHub Pages** (`.github/workflows/pages.yml`) deploys `main` at the site root and `develop` under `/develop/`, each with its own storage. **GitLab Pages** (`.gitlab-ci.yml`) deploys the default branch.
