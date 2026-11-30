@@ -76,6 +76,7 @@ export function killerRecordChips(record: KillerRecord, t: (key: Key) => string)
 export const killerView: ModeView<'killer'> = {
   label: 'killer',
   hint: 'killerHint',
+  limitHint: 'killerLimitHint',
   result: { label: 'livesTaken', format: String },
   useView: useKillerView,
   details: killerDetails,

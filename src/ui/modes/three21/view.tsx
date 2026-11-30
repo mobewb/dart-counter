@@ -63,6 +63,7 @@ export function three21RecordChips(record: Three21Record, t: (key: Key) => strin
 export const three21View: ModeView<'three21'> = {
   label: 'three21',
   hint: 'three21Hint',
+  limitHint: 'three21LimitHint',
   result: { label: 'score', format: String },
   useView: useThree21View,
   details: three21Details,

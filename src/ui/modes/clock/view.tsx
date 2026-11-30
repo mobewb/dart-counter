@@ -62,6 +62,7 @@ export function clockRecordChips(record: ClockRecord, t: (key: Key) => string): 
 export const clockView: ModeView<'clock'> = {
   label: 'clock',
   hint: 'clockHint',
+  limitHint: 'clockLimitHint',
   result: { label: 'targetsHit', format: String },
   useView: useClockView,
   details: clockDetails,

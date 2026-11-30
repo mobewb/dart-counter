@@ -108,6 +108,7 @@ export function x01RecordChips(record: X01Record, t: (key: Key) => string): stri
 
 export const x01View: ModeView<'x01'> = {
   label: 'x01',
+  limitHint: 'maxRoundsHint',
   keepAwake: true,
   result: { label: 'avg', format: (value) => value.toFixed(1) },
   useView: useX01View,

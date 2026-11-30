@@ -104,8 +104,8 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
   const [legs, setLegs] = useState(x01?.legsToWinSet ?? 3)
   const [sets, setSets] = useState(x01?.setsToWinMatch ?? 1)
   const [lives, setLives] = useState(killer?.lives ?? 3)
-  // 0 is no limit.
-  const [maxRounds, setMaxRounds] = useState(x01?.maxRounds ?? DEFAULT_MAX_ROUNDS)
+  // 0 is no limit. Restored from the last match, where only X01 used to have one; 20 on a first visit.
+  const [maxRounds, setMaxRounds] = useState(initial?.config.maxRounds ?? (initial && !x01 ? 0 : DEFAULT_MAX_ROUNDS))
   const [names, setNames] = useState(initial?.names ?? ['', ''])
   const [teamPlay, setTeamPlay] = useState(Boolean(initial?.teams))
   const [teams, setTeams] = useState(() => assignmentOf(initial?.teams, names.length))
@@ -157,7 +157,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
     if (starter >= sideCount) setStarter(0)
   }, [starter, sideCount])
 
-  const hint = registry[kind].hint
+  const { hint, limitHint } = registry[kind]
 
   const { findEgg, confetti } = useCelebrate()
   const drawStarter = () => setStarter(Math.floor(Math.random() * sideCount))
@@ -181,9 +181,9 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
   const start = () => {
     const finalNames = names.map((_, i) => displayName(i))
     const rules = { startScore, doubleIn, doubleOut, legsToWinSet: legs, setsToWinMatch: sets }
-    const common = { names: finalNames, teams: teamMode ? teams : undefined, starter: startingSide }
+    const common = { names: finalNames, teams: teamMode ? teams : undefined, starter: startingSide, maxRounds }
     onStart(startMatch(
-      kind === 'x01' ? { mode: kind, options: rules, maxRounds, ...common }
+      kind === 'x01' ? { mode: kind, options: rules, ...common }
         : kind === 'killer' ? { mode: kind, options: { lives }, ...common }
           : { mode: kind, options: {}, ...common },
     ))
@@ -305,15 +305,13 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
         </section>
       )}
 
-      {kind === 'x01' && (
-        <section className="card">
-          <div className="card__row">
-            <h2>{t('maxRounds')}</h2>
-            <Stepper label={t('maxRounds')} value={maxRounds} min={0} max={50} step={5} format={(v) => (v === 0 ? t('off') : String(v))} onChange={setMaxRounds} />
-          </div>
-          {maxRounds > 0 && <p className="hint">{t('maxRoundsHint')}</p>}
-        </section>
-      )}
+      <section className="card">
+        <div className="card__row">
+          <h2>{t('maxRounds')}</h2>
+          <Stepper label={t('maxRounds')} value={maxRounds} min={0} max={50} step={5} format={(v) => (v === 0 ? t('off') : String(v))} onChange={setMaxRounds} />
+        </div>
+        {maxRounds > 0 && <p className="hint">{t(limitHint)}</p>}
+      </section>
 
       <section className="card">
         <h2>{t('sound')}</h2>

@@ -39,6 +39,8 @@ export interface View {
 export interface ModeView<K extends GameModeId> {
   label: Key
   hint?: Key
+  /** How a match is decided when the last round is over, shown under the round limit at setup. */
+  limitHint: Key
   /** Keep the screen on during the match. */
   keepAwake?: boolean
   /** The headline stat of each player on the winner screen. */
