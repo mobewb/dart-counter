@@ -364,15 +364,33 @@ body { overscroll-behavior-y: none; }
   .pad__grid button { height: 48px; }
 }
 
-/* Phones held sideways: scoreboard left, input right. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .screen.game { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); align-items: start; column-gap: 16px; }
+/* Landscape: phones held sideways (under 520px tall), tablets and desktops (900px wide and up).
+   Scoreboard and turn on the left, the input on the right at full height. The match screen
+   fits the viewport: only the scoreboard scrolls, on its own, when it overflows. */
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (min-width: 900px) {
+  .screen.game {
+    max-width: none; height: 100dvh; min-height: 0; overflow: hidden;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 50%); grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: start; column-gap: 16px;
+  }
   .screen.game > * { grid-column: 1; }
   .screen.game > .topbar { grid-column: 1 / -1; }
-  .screen.game > .input { grid-column: 2; grid-row: 2 / span 8; position: sticky; top: 8px; }
-  .board { width: min(100%, 440px, 78dvh); }
+  .screen.game > .game__board { grid-row: 2; align-self: stretch; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .screen.game > .turn { grid-row: 3; }
+  .screen.game > .input { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  /* The board takes the height left over, bounded by the column's width. */
+  .screen.game .board { width: auto; height: 100%; max-width: 100%; min-height: 0; aspect-ratio: 1; }
   .pad__grid button { height: 40px; }
   .targets { --reel-h: 50px; }
+}
+/* Phones held sideways: tighter spacing, so the board keeps as much of the short height as it can. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .screen.game { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .screen.game .topbar .ghost { padding-block: 4px; }
+  .screen.game .input { gap: 6px; }
+  .screen.game .seg-control--small button { padding: 5px; }
+  .screen.game .miss { padding: 7px; }
 }
 
 /* ---------- compact phone layout ---------- */

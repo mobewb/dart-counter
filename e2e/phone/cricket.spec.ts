@@ -1,4 +1,4 @@
-import { expectInViewport, expectNoHorizontalOverflow, expectSideBySide, expectStacked } from '../support/geometry'
+import { expectInViewport, expectNoHorizontalOverflow, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
 import { matchScreen, startCricket } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -30,17 +30,20 @@ test.describe('in portrait', () => {
 test.describe('in landscape', () => {
   test.skip(({ device }) => device.orientation !== 'landscape')
 
-  test('the dartboard stays in view beside the 8-side scoreboard, even scrolled down', async ({ page }, testInfo) => {
+  test('the dartboard stays in view beside the 8-side scoreboard, which scrolls on its own', async ({ page }, testInfo) => {
     const screen = matchScreen(page)
 
     await expectSideBySide(screen.scoreboard, screen.input)
     await expectInViewport(screen.board)
-    await expectNoHorizontalOverflow(page)
+    await expectNoPageScroll(page)
 
-    // Today the page scrolls in landscape: the input sticks while the scoreboard scrolls away.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    // The shared landscape layout (#12): the page no longer scrolls; the scoreboard does, down to its bull row.
+    await screen.scoreboard.hover()
+    await page.mouse.wheel(0, 2000)
+    // Wheel scrolling settles asynchronously.
+    await expect(() => expectInViewport(screen.scoreboard.getByText('B', { exact: true }).last())).toPass()
     await expectInViewport(screen.board)
+    await expectNoPageScroll(page)
     await saveScreenshot(page, testInfo, 'cricket-8-sides')
   })
 })
