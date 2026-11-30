@@ -38,6 +38,12 @@ describe.each(gameModes)('the %s module', (id) => {
     expect(openMatch(setup, misses(6)).darts).toHaveLength(6)
   })
 
+  it('counts the rounds against the limit picked, for the game screen', () => {
+    const setup = startMatch({ ...requests[id], maxRounds: 5 }, random)
+    expect(openMatch(setup).round).toEqual({ current: 1, max: 5, suddenDeath: false })
+    expect(openMatch(startMatch(requests[id], random)).round).toBeNull()
+  })
+
   it('keeps the mode, sides and round limit for a rematch', () => {
     const setup = startMatch({ ...requests[id], maxRounds: 3 }, random)
     const again = rematch(setup, () => 0.1)
