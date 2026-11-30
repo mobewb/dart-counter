@@ -482,6 +482,11 @@ body { overscroll-behavior-y: none; }
   .screen.game .turn__who { font-size: clamp(1.4rem, 2.6vmin, 1.9rem); }
   .screen.game .slots { gap: 12px; }
   .screen.game .slot { height: clamp(64px, 8vmin, 84px); font-size: clamp(1.6rem, 3.2vmin, 2.2rem); }
+
+  /* The keypad: capped and centred in its column rather than stretched, with tall buttons. */
+  .screen.game .pad { width: 100%; max-width: 520px; justify-self: center; align-self: start; }
+  .screen.game .pad__grid { gap: 10px; }
+  .screen.game .pad__grid button { height: 64px; font-size: 1.35rem; }
 }
 /* Portrait: the turn beside the scoreboard is as tall as it. The thrower stays on top and
    the dart slots, taller still, take the middle of the space left, instead of leaving it empty. */
