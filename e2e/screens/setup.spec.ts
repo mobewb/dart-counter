@@ -1,4 +1,4 @@
-import { isTablet, isTabletLandscape } from '../support/devices'
+import { isPhonePortrait, isTablet, isTabletLandscape } from '../support/devices'
 import { boxOf, columnCount, expectNoHorizontalOverflow, expectSideBySide, expectStacked } from '../support/geometry'
 import { modeTiles, openSetup, setupScreen } from '../support/screens'
 import { saveScreenshot } from '../support/screenshot'
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the game mode picker shows three columns, two on a phone in portrait', async ({ page, device }) => {
-  const expected = device.kind === 'phone' && device.orientation === 'portrait' ? 2 : 3
+  const expected = isPhonePortrait(device) ? 2 : 3
   expect(await columnCount(modeTiles(page))).toBe(expected)
 })
 

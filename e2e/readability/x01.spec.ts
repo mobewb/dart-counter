@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test'
-import { isTablet, phonePortrait } from '../support/devices'
+import { browserDefaults, emulate, isTablet, phonePortrait } from '../support/devices'
 import { boxOf, expectInViewport, expectNoPageScroll } from '../support/geometry'
 import { matchScreen, startX01 } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
@@ -33,10 +33,7 @@ async function readableSizes(page: Page) {
 
 /** The same sizes on the phone in portrait: the reference. */
 async function phoneSizes(browser: Browser, baseURL: string | undefined) {
-  const context = await browser.newContext({
-    baseURL, viewport: phonePortrait.viewport, isMobile: true, hasTouch: true,
-    locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block',
-  })
+  const context = await browser.newContext({ baseURL, ...browserDefaults, ...emulate(phonePortrait) })
   try {
     return await readableSizes(await context.newPage())
   } finally {
@@ -45,8 +42,7 @@ async function phoneSizes(browser: Browser, baseURL: string | undefined) {
 }
 
 test('the remaining score, the thrower and the dart slots are about 1.5× their phone size, all in view', async ({ page, browser, baseURL }, testInfo) => {
-  const phone = await phoneSizes(browser, baseURL)
-  const tablet = await readableSizes(page)
+  const [phone, tablet] = await Promise.all([phoneSizes(browser, baseURL), readableSizes(page)])
 
   expect(tablet.remaining, `the remaining score (${tablet.remaining}px) is not much larger than on the phone (${phone.remaining}px)`).toBeGreaterThanOrEqual(phone.remaining * MIN_GROWTH)
   expect(tablet.thrower, `the thrower (${tablet.thrower}px) is not much larger than on the phone (${phone.thrower}px)`).toBeGreaterThanOrEqual(phone.thrower * MIN_GROWTH)

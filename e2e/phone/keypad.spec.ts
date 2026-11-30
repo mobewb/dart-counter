@@ -1,4 +1,4 @@
-import { boxOf, expectInside, expectInViewport, expectNoHorizontalOverflow, expectSideBySide, expectStacked } from '../support/geometry'
+import { expectAllAtLeastTall, expectInside, expectInViewport, expectNoHorizontalOverflow, expectSideBySide, expectStacked } from '../support/geometry'
 import { matchScreen, startX01, useKeypad } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -27,15 +27,16 @@ test('the keypad replaces the dartboard, below the input switch, with every butt
   const buttons = screen.keypad.getByRole('button')
   // 20 numbers, the outer bull, the bull and Miss.
   await expect(buttons).toHaveCount(23)
-  for (const button of await buttons.all()) {
-    expect((await boxOf(button)).height, `${await button.textContent()} is too short`).toBeGreaterThanOrEqual(MIN_BUTTON_HEIGHT)
-  }
+  await expectAllAtLeastTall(buttons, MIN_BUTTON_HEIGHT)
   await saveScreenshot(page, testInfo, 'keypad')
 })
 
-test('in landscape, the keypad sits beside the scoreboard', async ({ page, device }) => {
-  test.skip(device.orientation !== 'landscape')
-  const screen = matchScreen(page)
+test.describe('in landscape', () => {
+  test.skip(({ device }) => device.orientation !== 'landscape', 'landscape')
 
-  await expectSideBySide(screen.scoreboard, screen.keypad)
+  test('the keypad sits beside the scoreboard', async ({ page }) => {
+    const screen = matchScreen(page)
+
+    await expectSideBySide(screen.scoreboard, screen.keypad)
+  })
 })

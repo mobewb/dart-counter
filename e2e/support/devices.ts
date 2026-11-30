@@ -68,3 +68,18 @@ export const isTabletLandscape = (device: Device) => isTablet(device) && device.
 
 /** The phone in portrait: the reference the tablet layouts are compared with. */
 export const phonePortrait = turned(PHONE, 'portrait')
+
+/** The browser every device runs in: settings shared by all the projects, and by any extra context a spec opens. */
+export const browserDefaults = {
+  locale: 'en-US',
+  // Settles the layout: no entrance animation or transition to wait for.
+  reducedMotion: 'reduce',
+  // Each test starts from a fresh browser, offline cache included.
+  serviceWorkers: 'block',
+} as const
+
+/** The context options that emulate the device: its viewport, as a touch screen. */
+export const emulate = (device: Device) => ({ viewport: device.viewport, isMobile: true, hasTouch: true })
+
+/** Whether the device gets the phone portrait layout. */
+export const isPhonePortrait = (device: Device) => device.kind === 'phone' && device.orientation === 'portrait'
