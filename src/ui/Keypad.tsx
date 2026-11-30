@@ -32,7 +32,7 @@ export function Keypad({ onHit, disabled, targets, marked, aim = [], aimLabel = 
   const faded = (segment: number) => (targets && !targets.includes(segment)) || (aim.length > 0 && !aim.some((d) => d.segment === segment))
   const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ') || undefined
   return (
-    <div className="pad">
+    <div className="pad" data-testid="keypad">
       <SegControl
         label={t('multiplier')}
         options={tabs.map(([m, label]) => ({ value: m, label, className: tabAimed(m) ? 'has-win' : undefined, note: tabAimed(m) ? t('hasAimDart') : undefined }))}
