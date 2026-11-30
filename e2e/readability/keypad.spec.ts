@@ -1,5 +1,5 @@
 import { isTablet } from '../support/devices'
-import { boxOf, expectCentredIn, expectInViewport, expectNoPageScroll } from '../support/geometry'
+import { boxOf, expectAllAtLeastTall, expectCentredIn, expectInViewport, expectNoPageScroll } from '../support/geometry'
 import { matchScreen, startX01, useKeypad } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -25,9 +25,7 @@ test('the keypad is capped in width, centred in its column, with tall buttons, a
   const buttons = screen.keypad.getByRole('button')
   // 20 numbers, the outer bull, the bull and Miss.
   await expect(buttons).toHaveCount(23)
-  for (const button of await buttons.all()) {
-    expect((await boxOf(button)).height, `${await button.textContent()} is too short`).toBeGreaterThanOrEqual(MIN_BUTTON_HEIGHT)
-  }
+  await expectAllAtLeastTall(buttons, MIN_BUTTON_HEIGHT)
   await expectInViewport(screen.keypad)
   await expectNoPageScroll(page)
   await saveScreenshot(page, testInfo, 'keypad')

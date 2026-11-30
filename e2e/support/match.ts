@@ -59,6 +59,8 @@ export function matchScreen(page: Page) {
     board: page.getByRole('group', { name: 'Board' }),
     miss: page.getByTestId('input').getByRole('button', { name: 'Miss', exact: true }),
     keypad: page.getByTestId('keypad'),
+    undo: page.getByRole('button', { name: 'Undo' }),
+    quit: page.getByRole('button', { name: 'Quit' }),
   }
 }
 

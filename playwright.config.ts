@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test'
-import { devices, type Device } from './e2e/support/devices'
+import { browserDefaults, devices, emulate, type Device } from './e2e/support/devices'
 
 // Node's `process`, typed here rather than through @types/node: Playwright is the one dev dependency the browser tests add.
 declare const process: { env: { CI?: string } }
@@ -21,19 +21,15 @@ export default defineConfig<{ device: Device }>({
   use: {
     baseURL: `http://localhost:${PORT}`,
     browserName: 'chromium',
-    locale: 'en-US',
-    // Settles the layout: no entrance animation or transition to wait for.
-    reducedMotion: 'reduce',
-    // Each test starts from a fresh browser, offline cache included.
-    serviceWorkers: 'block',
+    ...browserDefaults,
     trace: 'retain-on-failure',
   },
   projects: devices.map((device) => ({
     name: device.name,
-    use: { device, viewport: device.viewport, isMobile: true, hasTouch: true },
+    use: { device, ...emulate(device) },
   })),
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    command: `npx vite build && npm run preview -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !CI,
     timeout: 120_000,

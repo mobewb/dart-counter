@@ -6,7 +6,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
  */
 
 /** Rounding slack, in CSS pixels, for sub-pixel layouts. */
-const SLACK = 1
+export const SLACK = 1
 
 export interface Box {
   x: number
@@ -40,7 +40,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
 }
 
 /** The viewport's size; the page must have one. */
-function viewportOf(page: Page) {
+export function viewportOf(page: Page) {
   const viewport = page.viewportSize()
   if (!viewport) throw new Error('The page has no viewport')
   return viewport
@@ -59,7 +59,7 @@ export async function expectInViewport(locator: Locator) {
 
 /** `left` sits wholly to the left of `rightSide`, the two sharing some height. */
 export async function expectSideBySide(left: Locator, rightSide: Locator) {
-  const [a, b] = [await boxOf(left), await boxOf(rightSide)]
+  const [a, b] = await Promise.all([boxOf(left), boxOf(rightSide)])
   const where = `${left} at ${describe(a)}, ${rightSide} at ${describe(b)}`
   expect(right(a), `${where}: not side by side`).toBeLessThanOrEqual(b.x + SLACK)
   expect(Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y), `${where}: no shared height`).toBeGreaterThan(0)
@@ -67,13 +67,13 @@ export async function expectSideBySide(left: Locator, rightSide: Locator) {
 
 /** `top` sits wholly above `below`. */
 export async function expectStacked(top: Locator, below: Locator) {
-  const [a, b] = [await boxOf(top), await boxOf(below)]
+  const [a, b] = await Promise.all([boxOf(top), boxOf(below)])
   expect(bottom(a), `${top} at ${describe(a)}, ${below} at ${describe(b)}: not stacked`).toBeLessThanOrEqual(b.y + SLACK)
 }
 
 /** `inner` lies within `outer`'s box. */
 export async function expectInside(inner: Locator, outer: Locator) {
-  const [a, b] = [await boxOf(inner), await boxOf(outer)]
+  const [a, b] = await Promise.all([boxOf(inner), boxOf(outer)])
   const where = `${inner} at ${describe(a)} in ${outer} at ${describe(b)}`
   expect(a.x, `${where}: sticks out on the left`).toBeGreaterThanOrEqual(b.x - SLACK)
   expect(a.y, `${where}: sticks out at the top`).toBeGreaterThanOrEqual(b.y - SLACK)
@@ -92,6 +92,13 @@ export async function expectCappedAndCentred(locator: Locator, max: number, tole
   const { width, height } = viewportOf(locator.page())
   expect(box.width, `${locator} is ${Math.round(box.width)}px wide`).toBeLessThanOrEqual(max + SLACK)
   expectCentred(box, { x: 0, y: 0, width, height }, `${locator} on the screen`, tolerance)
+}
+
+/** Every element is at least `min` pixels tall, measured in one round trip. */
+export async function expectAllAtLeastTall(items: Locator, min: number) {
+  const heights = await items.evaluateAll((elements) =>
+    elements.map((element) => ({ name: element.textContent ?? '', height: element.getBoundingClientRect().height })))
+  for (const { name, height } of heights) expect(height, `${name} is too short`).toBeGreaterThanOrEqual(min)
 }
 
 /** How many columns the elements are laid out in: their distinct left edges. */
