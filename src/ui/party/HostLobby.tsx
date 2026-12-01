@@ -3,7 +3,13 @@ import { drawStarter, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../../applicatio
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
 import { hostedLobby, openLobbyRoom, savedLobby } from '../../application/party/hosting'
-import { adminOf, type AdminRefusal, type Handover, type HostLobbyState, type PartyLobby } from '../../application/party/lobby'
+import {
+  adminOf,
+  type AdminRefusal,
+  type Handover,
+  type HostLobbyState,
+  type PartyLobby,
+} from '../../application/party/lobby'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
 import type { PartyTransport } from '../../application/party/transport'
@@ -21,8 +27,15 @@ type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; 
  * after a reload, the same room again, with its players. Or runs the lobby
  * the party came back to.
  */
-function useLobby(transport: PartyTransport, store: PartyStore, admin: string, reopened?: PartyLobby): [Opening, () => void] {
-  const [opening, setOpening] = useState<Opening>(reopened ? { status: 'open', lobby: reopened } : { status: 'opening' })
+function useLobby(
+  transport: PartyTransport,
+  store: PartyStore,
+  admin: string,
+  reopened?: PartyLobby,
+): [Opening, () => void] {
+  const [opening, setOpening] = useState<Opening>(
+    reopened ? { status: 'open', lobby: reopened } : { status: 'opening' },
+  )
   const [attempt, setAttempt] = useState(0)
   // The admin's name when the room opens; later changes go through the lobby.
   const firstAdmin = useRef(admin)
@@ -89,24 +102,50 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
   return (
     <main className="screen setup party">
       <header className="topbar">
-        <button className="ghost" onClick={onLeave} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
-        <h1 className="topbar__info"><strong>{t('party')}</strong></h1>
+        <button className="ghost" onClick={onLeave} aria-label={t('back')}>
+          ←<span className="label"> {t('back')}</span>
+        </button>
+        <h1 className="topbar__info">
+          <strong>{t('party')}</strong>
+        </h1>
         <span />
       </header>
 
-      {opening.status === 'opening' && <p className="hint" role="status">{t('openingRoom')}</p>}
+      {opening.status === 'opening' && (
+        <p className="hint" role="status">
+          {t('openingRoom')}
+        </p>
+      )}
       {opening.status === 'failed' && (
         <section className="card" role="alert">
           <p>{t('roomFailed')}</p>
-          <button className="draw-btn" onClick={retry}>{t('retry')}</button>
+          <button className="draw-btn" onClick={retry}>
+            {t('retry')}
+          </button>
         </section>
       )}
-      {opening.status === 'open' && <OpenLobby lobby={opening.lobby} store={store} admin={admin} playing={playing} game={game} onStart={onStart} />}
+      {opening.status === 'open' && (
+        <OpenLobby lobby={opening.lobby} store={store} admin={admin} playing={playing} game={game} onStart={onStart} />
+      )}
     </main>
   )
 }
 
-function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: PartyLobby; store: PartyStore; admin: string; playing: boolean; game: GameSettings; onStart: (start: PartyStart) => void }) {
+function OpenLobby({
+  lobby,
+  store,
+  admin,
+  playing,
+  game,
+  onStart,
+}: {
+  lobby: PartyLobby
+  store: PartyStore
+  admin: string
+  playing: boolean
+  game: GameSettings
+  onStart: (start: PartyStart) => void
+}) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
   const sides = useSides(state.players.map((p) => p.name))
@@ -130,13 +169,23 @@ function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: Par
         <section className="card">
           <div className="card__row">
             <h2>{t('whoStarts')}</h2>
-            <button className="draw-btn" onClick={sides.draw}>🎲 {t('drawStarter')}</button>
+            <button className="draw-btn" onClick={sides.draw}>
+              🎲 {t('drawStarter')}
+            </button>
           </div>
-          <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', sides.starterName)}</p>
+          <p className="hint" aria-live="polite">
+            {t('startsFirst').replace('{name}', sides.starterName)}
+          </p>
         </section>
       )}
-      {cannotStart && <p className="hint" role="alert">{t('cannotStart')}</p>}
-      <button className="cta" onClick={start} disabled={state.players.length === 0 || !sides.canStart}>{t('startMatch')}</button>
+      {cannotStart && (
+        <p className="hint" role="alert">
+          {t('cannotStart')}
+        </p>
+      )}
+      <button className="cta" onClick={start} disabled={state.players.length === 0 || !sides.canStart}>
+        {t('startMatch')}
+      </button>
     </>
   )
 }
@@ -158,10 +207,18 @@ function Invite({ code }: { code: string }) {
     <section className="card invite">
       <QrCode text={link} label={t('qrCode')} />
       <h2>{t('roomCode')}</h2>
-      <output className="room-code" aria-label={t('roomCode')}>{code}</output>
+      <output className="room-code" aria-label={t('roomCode')}>
+        {code}
+      </output>
       <p className="hint">{t('inviteHint')}</p>
-      <button className="draw-btn" onClick={share}>{t('shareLink')}</button>
-      {copied && <p className="hint" role="status">{t('linkCopied')}</p>}
+      <button className="draw-btn" onClick={share}>
+        {t('shareLink')}
+      </button>
+      {copied && (
+        <p className="hint" role="status">
+          {t('linkCopied')}
+        </p>
+      )}
     </section>
   )
 }
@@ -177,7 +234,12 @@ function useSides(names: string[]) {
   const [starter, setStarter] = useState(0)
   const teamCount = Math.min(MAX_TEAMS, names.length)
   const teams = names.map((name, i) => Math.min(byName[name] ?? i % 2, Math.max(teamCount - 1, 0)))
-  const { teamMode, sides, starter: startingSide, canStart } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
+  const {
+    teamMode,
+    sides,
+    starter: startingSide,
+    canStart,
+  } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
   const sideCount = sides.length
   return {
     teamPlay,
@@ -243,10 +305,20 @@ function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: Pl
       <Toggle label={t('imPlaying')} checked={playing} onChange={togglePlaying} />
       {playing && (
         <div className="names">
-          <input value={name} maxLength={16} aria-label={t('yourName')} onChange={(e) => rename(e.target.value)} onBlur={() => onName(name)} />
+          <input
+            value={name}
+            maxLength={16}
+            aria-label={t('yourName')}
+            onChange={(e) => rename(e.target.value)}
+            onBlur={() => onName(name)}
+          />
         </div>
       )}
-      {refusal && <p className="hint" role="alert">{t(refusal === 'nameTaken' ? 'nameTaken' : 'adminPartyFull')}</p>}
+      {refusal && (
+        <p className="hint" role="alert">
+          {t(refusal === 'nameTaken' ? 'nameTaken' : 'adminPartyFull')}
+        </p>
+      )}
 
       <ul className="lobby-players" aria-label={t('players')}>
         {state.players.map((player, i) => (
@@ -266,15 +338,30 @@ function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: Pl
         ))}
       </ul>
 
-      {full ? <p className="hint">{t('partyFull')}</p> : (
+      {full ? (
+        <p className="hint">{t('partyFull')}</p>
+      ) : (
         <div className="names">
           <div className="name-row">
-            <input value={newPlayer} maxLength={16} aria-label={t('newPlayer')} placeholder={t('newPlayer')} onChange={(e) => (setNewPlayer(e.target.value), setNewTaken(false))} onKeyDown={(e) => e.key === 'Enter' && add()} />
-            <button className="draw-btn" onClick={add} disabled={newPlayer.trim() === ''}>{t('add')}</button>
+            <input
+              value={newPlayer}
+              maxLength={16}
+              aria-label={t('newPlayer')}
+              placeholder={t('newPlayer')}
+              onChange={(e) => (setNewPlayer(e.target.value), setNewTaken(false))}
+              onKeyDown={(e) => e.key === 'Enter' && add()}
+            />
+            <button className="draw-btn" onClick={add} disabled={newPlayer.trim() === ''}>
+              {t('add')}
+            </button>
           </div>
         </div>
       )}
-      {newTaken && <p className="hint" role="alert">{t('nameTaken')}</p>}
+      {newTaken && (
+        <p className="hint" role="alert">
+          {t('nameTaken')}
+        </p>
+      )}
       {names.length >= 2 && <Toggle label={t('teams')} checked={sides.teamPlay} onChange={sides.setTeamPlay} />}
       {teamMode && !sides.canStart && <p className="hint">{t('needTwoTeams')}</p>}
     </section>
@@ -304,18 +391,50 @@ function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink,
         <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{t(playerStatus(player))}</small>
       </span>
       {team !== undefined && (
-        <button className={`team-badge team-${team}`} onClick={onTeam} aria-label={`${player.name}, ${t('team')} ${team + 1}. ${t('changeTeam')}`}>T{team + 1}</button>
+        <button
+          className={`team-badge team-${team}`}
+          onClick={onTeam}
+          aria-label={`${player.name}, ${t('team')} ${team + 1}. ${t('changeTeam')}`}
+        >
+          T{team + 1}
+        </button>
       )}
       {player.device === 'guest' && free.length > 0 && (
-        <select aria-label={label(t('linkTo'), player.name)} value="" onChange={(e) => e.target.value && onLink(e.target.value)}>
+        <select
+          aria-label={label(t('linkTo'), player.name)}
+          value=""
+          onChange={(e) => e.target.value && onLink(e.target.value)}
+        >
           <option value="">{t('linkPlaceholder')}</option>
-          {free.map((name) => <option key={name} value={name}>{name}</option>)}
+          {free.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
         </select>
       )}
       <span className="lobby-player__actions">
-        <button className="ghost" onClick={() => onMove(index - 1)} disabled={index === 0} aria-label={label(t('moveUp'), player.name)}>↑</button>
-        <button className="ghost" onClick={() => onMove(index + 1)} disabled={index === count - 1} aria-label={label(t('moveDown'), player.name)}>↓</button>
-        {player.device !== 'host' && <button className="ghost" onClick={onRemove} aria-label={label(t('remove'), player.name)}>✕</button>}
+        <button
+          className="ghost"
+          onClick={() => onMove(index - 1)}
+          disabled={index === 0}
+          aria-label={label(t('moveUp'), player.name)}
+        >
+          ↑
+        </button>
+        <button
+          className="ghost"
+          onClick={() => onMove(index + 1)}
+          disabled={index === count - 1}
+          aria-label={label(t('moveDown'), player.name)}
+        >
+          ↓
+        </button>
+        {player.device !== 'host' && (
+          <button className="ghost" onClick={onRemove} aria-label={label(t('remove'), player.name)}>
+            ✕
+          </button>
+        )}
       </span>
     </li>
   )

@@ -41,7 +41,8 @@ export interface PartyLobby {
 }
 
 /** The admin's own player's name, if they play. */
-export const adminOf = (players: readonly PartyPlayer[]): string | null => players.find((player) => player.device === 'host')?.name ?? null
+export const adminOf = (players: readonly PartyPlayer[]): string | null =>
+  players.find((player) => player.device === 'host')?.name ?? null
 
 /** What a host keeps of its lobby to open it again after a reload. */
 export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings' | 'removed'>
@@ -99,7 +100,8 @@ interface LobbyOptions {
   removed?: Removed
 }
 
-const guestOrHost = (token: string | null, admin: boolean): Holder => (token !== null ? guestHolder(token) : admin ? HOST : null)
+const guestOrHost = (token: string | null, admin: boolean): Holder =>
+  token !== null ? guestHolder(token) : admin ? HOST : null
 
 /** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
 function seatsOf({ names, bindings }: Roster, admin: string | null): Seat[] {
@@ -114,8 +116,17 @@ function seatsOf({ names, bindings }: Roster, admin: string | null): Seat[] {
  * party), and every phone gets the player list after each change. With
  * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin, roster, guests, restore, removed: removedBefore = restore?.removed ?? {} }: LobbyOptions): PartyLobby {
-  let seats: Seat[] = restore ? savedSeats(restore) : roster ? seatsOf(roster, admin) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
+export function hostLobby(
+  link: HostLink,
+  { admin, roster, guests, restore, removed: removedBefore = restore?.removed ?? {} }: LobbyOptions,
+): PartyLobby {
+  let seats: Seat[] = restore
+    ? savedSeats(restore)
+    : roster
+      ? seatsOf(roster, admin)
+      : admin === null
+        ? []
+        : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
   const peers = new Map<PeerId, string>(guests)
   let removed = removedBefore
@@ -126,10 +137,13 @@ export function hostLobby(link: HostLink, { admin, roster, guests, restore, remo
     const token = tokenAt(seat)
     return isAdmin(seat) || (token !== null && [...peers.values()].includes(token))
   }
-  const bindingsOf = (): Bindings => Object.fromEntries(seats.flatMap((seat, player) => {
-    const token = tokenAt(seat)
-    return token === null ? [] : [[token, player]]
-  }))
+  const bindingsOf = (): Bindings =>
+    Object.fromEntries(
+      seats.flatMap((seat, player) => {
+        const token = tokenAt(seat)
+        return token === null ? [] : [[token, player]]
+      }),
+    )
   const compute = (): HostLobbyState => ({
     code: link.code,
     players: seats.map((seat) => ({ name: seat.name, device: seat.holder?.device ?? null, online: isOnline(seat) })),
@@ -173,7 +187,9 @@ export function hostLobby(link: HostLink, { admin, roster, guests, restore, remo
 
   const unsubscribe = [
     // Only joining makes sense before the match.
-    onGuestMessages(link, (peer, message) => (message.type === 'join' ? join(peer, message.name, message.token) : 'notJoined')),
+    onGuestMessages(link, (peer, message) =>
+      message.type === 'join' ? join(peer, message.name, message.token) : 'notJoined',
+    ),
     link.onDisconnect((peer) => {
       if (peers.delete(peer)) changed()
     }),
@@ -228,12 +244,15 @@ export function hostLobby(link: HostLink, { admin, roster, guests, restore, remo
     setAdmin(name) {
       const at = seats.findIndex(isAdmin)
       if (name === null) {
-        if (at >= 0) (seats = seats.filter((_, i) => i !== at)), changed()
+        if (at >= 0) ((seats = seats.filter((_, i) => i !== at)), changed())
         return null
       }
       if (name.trim() === '' || taken(name, at)) return 'nameTaken'
       if (at < 0 && seats.length >= MAX_PLAYERS) return 'partyFull'
-      seats = at >= 0 ? seats.map((seat, i) => (i === at ? { ...seat, name: name.trim() } : seat)) : [{ name: name.trim(), holder: HOST }, ...seats]
+      seats =
+        at >= 0
+          ? seats.map((seat, i) => (i === at ? { ...seat, name: name.trim() } : seat))
+          : [{ name: name.trim(), holder: HOST }, ...seats]
       changed()
       return null
     },

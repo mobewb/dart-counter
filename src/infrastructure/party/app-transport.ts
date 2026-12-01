@@ -12,6 +12,7 @@ export const TEST_TRANSPORT_FLAG = '__dartCounterTestTransport'
 
 /** The transport the app runs parties over: PeerJS, or the tests' fake when they ask for it. */
 export function createAppTransport(scope: object = globalThis): PartyTransport {
-  if (TEST_TRANSPORT_FLAG in scope) return createBroadcastChannelTransport({ namespace: `${STORAGE_NAME}-party`, timeout: 1_000, heartbeat: 500 })
+  if (TEST_TRANSPORT_FLAG in scope)
+    return createBroadcastChannelTransport({ namespace: `${STORAGE_NAME}-party`, timeout: 1_000, heartbeat: 500 })
   return createPeerJsTransport()
 }

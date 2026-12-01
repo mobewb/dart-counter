@@ -27,7 +27,10 @@ interface OpenRoom {
  * Opens a room for a host: under a freshly drawn code, drawing again while
  * the code is taken, or under the code it held before a reload.
  */
-export async function openRoom(transport: PartyTransport, { reclaim, random = Math.random }: OpenRoom = {}): Promise<HostLink> {
+export async function openRoom(
+  transport: PartyTransport,
+  { reclaim, random = Math.random }: OpenRoom = {},
+): Promise<HostLink> {
   if (reclaim !== undefined) return transport.host(reclaim, { reclaim: true })
   for (let attempt = 1; ; attempt++) {
     try {

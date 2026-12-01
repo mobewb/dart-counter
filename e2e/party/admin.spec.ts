@@ -1,14 +1,27 @@
 import { isPhonePortrait } from '../support/devices'
 import { matchScreen, useKeypad } from '../support/match'
-import { adminPanel, enter, hostLobby, hostParty, joinParty, key, partyMatch, playParty, startPartyMatch, test } from '../support/party'
+import {
+  adminPanel,
+  enter,
+  hostLobby,
+  hostParty,
+  joinParty,
+  key,
+  partyMatch,
+  playParty,
+  startPartyMatch,
+  test,
+} from '../support/party'
 import { expect } from '../support/test'
 
 // Party mode is device-independent logic over several phones: the phone in portrait covers it.
 test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait only')
 
-test.describe('the admin\'s controls', () => {
-  test('the admin undoes a guest\'s dart from an earlier turn, and every phone follows', async ({ page, network }) => {
-    const { phones: [ann, bob] } = await playParty(page, network, ['Ann', 'Bob'])
+test.describe("the admin's controls", () => {
+  test("the admin undoes a guest's dart from an earlier turn, and every phone follows", async ({ page, network }) => {
+    const {
+      phones: [ann, bob],
+    } = await playParty(page, network, ['Ann', 'Bob'])
     await enter(page, 20, 20, 20)
     await enter(ann!, 19, 19, 19)
     await enter(bob!, 1)
@@ -26,7 +39,9 @@ test.describe('the admin\'s controls', () => {
   })
 
   test('the admin enters darts for a guest whose phone went offline', async ({ page, network }) => {
-    const { phones: [ann, bob] } = await playParty(page, network, ['Ann', 'Bob'])
+    const {
+      phones: [ann, bob],
+    } = await playParty(page, network, ['Ann', 'Bob'])
     await enter(page, 20, 20, 20)
     // Ann's phone leaves the party.
     await matchScreen(ann!).quit.click()
@@ -40,8 +55,13 @@ test.describe('the admin\'s controls', () => {
     await expect(partyMatch(bob!).yourTurn).toBeVisible()
   })
 
-  test('a guest removed mid-match sees the removed screen, and the admin enters that player\'s darts', async ({ page, network }) => {
-    const { phones: [ann, bob] } = await playParty(page, network, ['Ann', 'Bob'])
+  test("a guest removed mid-match sees the removed screen, and the admin enters that player's darts", async ({
+    page,
+    network,
+  }) => {
+    const {
+      phones: [ann, bob],
+    } = await playParty(page, network, ['Ann', 'Bob'])
     await adminPanel(page).open()
     await adminPanel(page).remove('Ann')
 
@@ -55,8 +75,14 @@ test.describe('the admin\'s controls', () => {
     await expect(partyMatch(bob!).yourTurn).toBeVisible()
   })
 
-  test('a guest removed mid-match while offline sees the removed screen once back, and then starts afresh', async ({ page, network }) => {
-    const { code, phones: [ann] } = await playParty(page, network, ['Ann'])
+  test('a guest removed mid-match while offline sees the removed screen once back, and then starts afresh', async ({
+    page,
+    network,
+  }) => {
+    const {
+      code,
+      phones: [ann],
+    } = await playParty(page, network, ['Ann'])
     await ann!.goto('about:blank')
     await expect(partyMatch(page).offline).toHaveText(/Offline: Ann/)
     await adminPanel(page).open()
@@ -71,12 +97,18 @@ test.describe('the admin\'s controls', () => {
     await expect(ann!.getByRole('button', { name: 'Join', exact: true })).toBeVisible()
   })
 
-  test('a rematch takes every phone back to the lobby, where a new guest joins before it starts', async ({ page, network }) => {
+  test('a rematch takes every phone back to the lobby, where a new guest joins before it starts', async ({
+    page,
+    network,
+  }) => {
     // The admin only hosts a 1-player Clock match, and scores it for Ann.
     const code = await hostParty(page, 'Max')
-    await page.getByText('I\'m playing', { exact: true }).click()
+    await page.getByText("I'm playing", { exact: true }).click()
     await page.getByRole('button', { name: /Change/ }).click()
-    await page.getByRole('radiogroup', { name: 'Game' }).getByRole('radio', { name: /^Clock\b/ }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Game' })
+      .getByRole('radio', { name: /^Clock\b/ })
+      .click()
     const ann = await network.phone()
     await joinParty(ann, code, 'Ann')
     await expect(hostLobby(page).players).toHaveText([/Ann/])
@@ -99,7 +131,9 @@ test.describe('the admin\'s controls', () => {
   })
 
   test('the admin ends the match mid-way: every phone goes back to the lobby', async ({ page, network }) => {
-    const { phones: [ann] } = await playParty(page, network, ['Ann'])
+    const {
+      phones: [ann],
+    } = await playParty(page, network, ['Ann'])
     await enter(page, 20)
     await adminPanel(page).open()
     await adminPanel(page).endMatch()
@@ -108,7 +142,10 @@ test.describe('the admin\'s controls', () => {
   })
 
   test('ending the party disconnects every guest, spectators too', async ({ page, network }) => {
-    const { code, phones: [ann, bob] } = await playParty(page, network, ['Ann', 'Bob'])
+    const {
+      code,
+      phones: [ann, bob],
+    } = await playParty(page, network, ['Ann', 'Bob'])
     const zoe = await network.phone()
     await joinParty(zoe, code, 'Zoe')
     await expect(partyMatch(zoe).watching).toBeVisible()
@@ -116,11 +153,12 @@ test.describe('the admin\'s controls', () => {
 
     await matchScreen(page).quit.click()
     await page.getByRole('dialog', { name: 'End the party?' }).getByRole('button', { name: 'End the party' }).click()
-    for (const phone of [ann!, bob!, zoe]) await expect(phone.getByRole('heading', { name: 'Party ended' })).toBeVisible()
+    for (const phone of [ann!, bob!, zoe])
+      await expect(phone.getByRole('heading', { name: 'Party ended' })).toBeVisible()
   })
 })
 
-test.describe('the admin\'s lobby', () => {
+test.describe("the admin's lobby", () => {
   test('a guest removed from the lobby sees the removed screen', async ({ page, network }) => {
     const code = await hostParty(page, 'Max')
     const ann = await network.phone()
@@ -132,7 +170,10 @@ test.describe('the admin\'s lobby', () => {
     await expect(hostLobby(page).players).toHaveText([/Max/])
   })
 
-  test('a guest removed from the lobby while offline sees the removed screen once back, and is not added again', async ({ page, network }) => {
+  test('a guest removed from the lobby while offline sees the removed screen once back, and is not added again', async ({
+    page,
+    network,
+  }) => {
     const code = await hostParty(page, 'Max')
     const ann = await network.phone()
     await joinParty(ann, code, 'Ann')
@@ -153,8 +194,8 @@ test.describe('the admin\'s lobby', () => {
 
   test('the admin cannot play once the party has 8 players', async ({ page }) => {
     await hostParty(page, 'Max')
-    const playing = page.getByRole('checkbox', { name: 'I\'m playing' })
-    const toggle = page.getByText('I\'m playing', { exact: true })
+    const playing = page.getByRole('checkbox', { name: "I'm playing" })
+    const toggle = page.getByText("I'm playing", { exact: true })
     await toggle.click()
     await expect(playing).not.toBeChecked()
     for (const name of ['Ann', 'Bea', 'Cid', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal']) {

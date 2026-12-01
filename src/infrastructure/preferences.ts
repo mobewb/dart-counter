@@ -134,12 +134,18 @@ export function rememberPartyName(name: string, store = defaultStore()): void {
 const HOSTED_PARTY = `${STORAGE_NAME}:hosted-party`
 const JOINED_PARTY = `${STORAGE_NAME}:joined-party`
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const isBindings = (value: unknown): value is Bindings => isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isBindings = (value: unknown): value is Bindings =>
+  isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
 const isPartyPlayer = (value: unknown): value is PartyPlayer =>
-  isRecord(value) && typeof value.name === 'string' && (value.device === 'host' || value.device === 'guest' || value.device === null) && typeof value.online === 'boolean'
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  (value.device === 'host' || value.device === 'guest' || value.device === null) &&
+  typeof value.online === 'boolean'
 
-const isRemoved = (value: unknown): value is Removed => isRecord(value) && Object.values(value).every((from) => from === 'lobby' || from === 'match')
+const isRemoved = (value: unknown): value is Removed =>
+  isRecord(value) && Object.values(value).every((from) => from === 'lobby' || from === 'match')
 
 function readJson(store: KeyValueStore | undefined, key: string): unknown {
   try {
@@ -155,8 +161,17 @@ export function loadHostedParty(store = defaultStore()): HostedParty | undefined
   if (!isRecord(saved) || typeof saved.code !== 'string' || !isBindings(saved.bindings)) return undefined
   const { code, bindings } = saved
   const removed = isRemoved(saved.removed) ? saved.removed : {}
-  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isPartyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings, removed }
-  if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings, removed, admin: typeof saved.admin === 'string' ? saved.admin : null }
+  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isPartyPlayer))
+    return { code, phase: 'lobby', players: saved.players, bindings, removed }
+  if (saved.phase === 'match' && typeof saved.matchId === 'string')
+    return {
+      code,
+      phase: 'match',
+      matchId: saved.matchId,
+      bindings,
+      removed,
+      admin: typeof saved.admin === 'string' ? saved.admin : null,
+    }
   return undefined
 }
 
@@ -170,7 +185,9 @@ export function clearHostedParty(store = defaultStore()): void {
 
 export function loadJoinedParty(store = defaultStore()): JoinedParty | undefined {
   const saved = readJson(store, JOINED_PARTY)
-  return isRecord(saved) && typeof saved.code === 'string' && typeof saved.name === 'string' ? { code: saved.code, name: saved.name } : undefined
+  return isRecord(saved) && typeof saved.code === 'string' && typeof saved.name === 'string'
+    ? { code: saved.code, name: saved.name }
+    : undefined
 }
 
 export function saveJoinedParty(party: JoinedParty, store = defaultStore()): void {

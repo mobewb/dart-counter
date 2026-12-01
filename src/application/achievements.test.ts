@@ -12,7 +12,13 @@ const miss: Dart = { segment: 0, multiplier: 1 }
 /** 2 in the afternoon, local time; nightOwl needs a match finished before 5. */
 const DAY = new Date(2026, 0, 1, 14).getTime()
 
-const x01 = (startScore: number) => ({ startScore, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 })
+const x01 = (startScore: number) => ({
+  startScore,
+  doubleIn: false,
+  doubleOut: true,
+  legsToWinSet: 1,
+  setsToWinMatch: 1,
+})
 
 function played(request: MatchRequest, darts: Dart[], finishedAt = DAY): Played {
   return { setup: startMatch(request, () => 0), darts, finishedAt }
@@ -23,7 +29,20 @@ const earned = (p: Played) => matchAchievements(openMatch(p.setup, p.darts), p.f
 describe('match achievements', () => {
   it('finds visits worth a highlight, in any mode', () => {
     // Ann: 180; Bob: Shanghai on 5; Ann: bed and breakfast; Bob: three misses.
-    const p = played({ mode: 'x01', names: ['Ann', 'Bob'], options: x01(501) }, [t(20), t(20), t(20), s(5), d(5), t(5), s(20), s(5), s(1), miss, miss, miss])
+    const p = played({ mode: 'x01', names: ['Ann', 'Bob'], options: x01(501) }, [
+      t(20),
+      t(20),
+      t(20),
+      s(5),
+      d(5),
+      t(5),
+      s(20),
+      s(5),
+      s(1),
+      miss,
+      miss,
+      miss,
+    ])
     const [ann, bob] = earned(p)
     expect(ann).toEqual(['bedAndBreakfast', 'oneEighty', 'threeInABed'])
     expect(bob).toEqual(['blindfolded', 'shanghai'])
@@ -38,7 +57,17 @@ describe('match achievements', () => {
 
   it('rewards X01 finishes: a bull finish, a ton checkout, a nine-darter', () => {
     // 501 in nine darts: 180, 180, then T20 T19 D12 (141).
-    const nine = played({ mode: 'x01', names: ['Ann'], options: x01(501) }, [t(20), t(20), t(20), t(20), t(20), t(20), t(20), t(19), d(12)])
+    const nine = played({ mode: 'x01', names: ['Ann'], options: x01(501) }, [
+      t(20),
+      t(20),
+      t(20),
+      t(20),
+      t(20),
+      t(20),
+      t(20),
+      t(19),
+      d(12),
+    ])
     expect(earned(nine)[0]).toEqual(expect.arrayContaining(['nineDarter', 'tonCheckout']))
     const bull = played({ mode: 'x01', names: ['Ann'], options: x01(50) }, [d(25)])
     expect(earned(bull)[0]).toEqual(['bullFinish', 'bullseye'])

@@ -21,16 +21,26 @@ function useThree21View({ sides, state: match, events }: ViewProps<'three21'>) {
             value={p.score}
             done={p.score / three21.TARGET}
             winner={match.winner === shown}
-            meta={<span><b>{three21.TARGET - p.score}</b> {t('toGo')}</span>}
+            meta={
+              <span>
+                <b>{three21.TARGET - p.score}</b> {t('toGo')}
+              </span>
+            }
           />
           <Rivals
-            rivals={match.players.flatMap((q, i) => i === shown ? [] : [{
-              name: sides[i]!,
-              value: q.score,
-              done: q.score / three21.TARGET,
-              winner: match.winner === i,
-              meta: `${three21.TARGET - q.score} ${t('toGo')}`,
-            }])}
+            rivals={match.players.flatMap((q, i) =>
+              i === shown
+                ? []
+                : [
+                    {
+                      name: sides[i]!,
+                      value: q.score,
+                      done: q.score / three21.TARGET,
+                      winner: match.winner === i,
+                      meta: `${three21.TARGET - q.score} ${t('toGo')}`,
+                    },
+                  ],
+            )}
           />
         </>
       )
@@ -44,7 +54,8 @@ function useThree21View({ sides, state: match, events }: ViewProps<'three21'>) {
         )}
         {knocked.length > 0 && (
           <div className="bust" role="status">
-            <strong>{t('knockedBack')}</strong> {t('knockedBackHint').replace('{name}', knocked.map((i) => sides[i]).join(', '))}
+            <strong>{t('knockedBack')}</strong>{' '}
+            {t('knockedBackHint').replace('{name}', knocked.map((i) => sides[i]).join(', '))}
           </div>
         )}
       </>

@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
 import type { HostedParty } from '../application/party/party-store'
-import { clearHostedParty, clearJoinedParty, DEFAULT_SETTINGS, loadEggs, loadHostedParty, loadJoinedParty, loadPartyNames, loadPartySound, partyToken, rememberPartyName, saveHostedParty, saveJoinedParty, savePartySound, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import {
+  clearHostedParty,
+  clearJoinedParty,
+  DEFAULT_SETTINGS,
+  loadEggs,
+  loadHostedParty,
+  loadJoinedParty,
+  loadPartyNames,
+  loadPartySound,
+  partyToken,
+  rememberPartyName,
+  saveHostedParty,
+  saveJoinedParty,
+  savePartySound,
+  loadLanguage,
+  loadLastSetup,
+  loadSettings,
+  saveEggs,
+  saveLanguage,
+  saveLastSetup,
+  saveSettings,
+} from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) }
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  }
 }
 
 const failingStore = {
@@ -102,10 +126,26 @@ describe('party preferences', () => {
   it('keeps the party this phone hosts over a reload, until it ends', () => {
     const store = memoryStore()
     expect(loadHostedParty(store)).toBeUndefined()
-    const lobby = { code: 'ABC234', phase: 'lobby', players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }], bindings: { t: 1 }, removed: { gone: 'lobby' } } satisfies HostedParty
+    const lobby = {
+      code: 'ABC234',
+      phase: 'lobby',
+      players: [
+        { name: 'Max', device: 'host', online: true },
+        { name: 'Ann', device: 'guest', online: false },
+      ],
+      bindings: { t: 1 },
+      removed: { gone: 'lobby' },
+    } satisfies HostedParty
     saveHostedParty(lobby, store)
     expect(loadHostedParty(store)).toEqual(lobby)
-    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, removed: { gone: 'match' }, admin: 'Max' } satisfies HostedParty
+    const match = {
+      code: 'ABC234',
+      phase: 'match',
+      matchId: 'm1',
+      bindings: { t: 1 },
+      removed: { gone: 'match' },
+      admin: 'Max',
+    } satisfies HostedParty
     saveHostedParty(match, store)
     expect(loadHostedParty(store)).toEqual(match)
     clearHostedParty(store)
@@ -115,13 +155,26 @@ describe('party preferences', () => {
 
   it('reads a hosted party saved before removed phones were kept as having none', () => {
     const store = memoryStore()
-    store.setItem('dart-counter:hosted-party', JSON.stringify({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: null }))
-    expect(loadHostedParty(store)).toEqual({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, removed: {}, admin: null })
+    store.setItem(
+      'dart-counter:hosted-party',
+      JSON.stringify({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: null }),
+    )
+    expect(loadHostedParty(store)).toEqual({
+      code: 'ABC234',
+      phase: 'match',
+      matchId: 'm1',
+      bindings: { t: 1 },
+      removed: {},
+      admin: null,
+    })
   })
 
   it('forgets a hosted party it cannot read', () => {
     const store = memoryStore()
-    store.setItem('dart-counter:hosted-party', JSON.stringify({ code: 'ABC234', phase: 'match', bindings: { t: 'one' } }))
+    store.setItem(
+      'dart-counter:hosted-party',
+      JSON.stringify({ code: 'ABC234', phase: 'match', bindings: { t: 'one' } }),
+    )
     expect(loadHostedParty(store)).toBeUndefined()
   })
 
@@ -134,7 +187,7 @@ describe('party preferences', () => {
     expect(loadJoinedParty(store)).toBeUndefined()
   })
 
-  it('remembers whether a guest\'s phone has the sound on, off by default', () => {
+  it("remembers whether a guest's phone has the sound on, off by default", () => {
     const store = memoryStore()
     expect(loadPartySound(store)).toBe(false)
     savePartySound(true, store)

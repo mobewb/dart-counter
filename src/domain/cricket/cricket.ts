@@ -106,7 +106,8 @@ export function applyDart(state: CricketMatch, dart: Dart): Move<CricketMatch> {
 
   let marks = me.marks
   let points = me.points
-  const roundHits = isTarget && !state.roundHits.includes(dart.segment) ? [...state.roundHits, dart.segment] : state.roundHits
+  const roundHits =
+    isTarget && !state.roundHits.includes(dart.segment) ? [...state.roundHits, dart.segment] : state.roundHits
   if (isTarget) {
     const have = marksOn(me, dart.segment)
     const applied = Math.min(dart.multiplier, MARKS_TO_CLOSE - have)

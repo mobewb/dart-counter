@@ -6,7 +6,14 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
-import { endHostedParty, hostedLobby, startHostedMatch, hostsSavedLobby, openLobbyRoom, reopenHostedMatch } from './hosting'
+import {
+  endHostedParty,
+  hostedLobby,
+  startHostedMatch,
+  hostsSavedLobby,
+  openLobbyRoom,
+  reopenHostedMatch,
+} from './hosting'
 
 function memoryRepository(): MatchRepository {
   let current: CurrentMatch | undefined
@@ -23,7 +30,10 @@ function memoryRepository(): MatchRepository {
 
 function memoryStorage() {
   const data = new Map<string, string>()
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) }
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  }
 }
 
 /** Lets every message in flight arrive. */
@@ -39,7 +49,12 @@ async function hostedMatch() {
   const store = createLocalPartyStore(memoryStorage())
   const current = newCurrentMatch(clock, 0, 'm1')
   const link = await transport.host(CODE)
-  const party = startHostedMatch(link, store, { repository, current, bindings: { 'token-Ann': 0, 'token-Bob': 1 }, admin: 'Max' })
+  const party = startHostedMatch(link, store, {
+    repository,
+    current,
+    bindings: { 'token-Ann': 0, 'token-Bob': 1 },
+    admin: 'Max',
+  })
   const join = async (name: string) => {
     const guest = guestParty(await transport.join(CODE), { name, token: `token-${name}` })
     await settle()
@@ -54,7 +69,7 @@ async function hostedMatch() {
 }
 
 describe('a hosted match over a reload', () => {
-  it('comes back under the same code, with each guest\'s phone given back its player', async () => {
+  it("comes back under the same code, with each guest's phone given back its player", async () => {
     const { join, reload } = await hostedMatch()
     const reopened = await reload()
     expect(reopened?.admin).toBe('Max')
@@ -83,7 +98,12 @@ describe('a hosted match over a reload', () => {
   it('goes on alone when the room cannot be opened again', async () => {
     const { store } = await hostedMatch()
     const unreachable = { host: vi.fn(() => Promise.reject(new Error('unreachable'))), join: vi.fn() }
-    expect(await reopenHostedMatch(unreachable, store, { repository: memoryRepository(), current: newCurrentMatch(clock, 0, 'm1') })).toBeNull()
+    expect(
+      await reopenHostedMatch(unreachable, store, {
+        repository: memoryRepository(),
+        current: newCurrentMatch(clock, 0, 'm1'),
+      }),
+    ).toBeNull()
     expect(store.hosted()).toBeUndefined()
   })
 })

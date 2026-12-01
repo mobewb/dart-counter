@@ -55,9 +55,10 @@ export function applyDart(state: Three21Match, dart: Dart): Move<Three21Match> {
   const events: DomainEvent[] = total > TARGET ? [{ type: 'Bounced', player: currentPlayer }] : []
 
   // A miss leaves the score where it was, so it cannot knock anyone back.
-  const knocked = points > 0 && score > 0 && score < TARGET
-    ? state.players.flatMap((p, i) => (i !== currentPlayer && p.score === score ? [i] : []))
-    : []
+  const knocked =
+    points > 0 && score > 0 && score < TARGET
+      ? state.players.flatMap((p, i) => (i !== currentPlayer && p.score === score ? [i] : []))
+      : []
   if (knocked.length > 0) events.push({ type: 'KnockedBack', by: currentPlayer, players: knocked })
 
   const players = state.players.map((p, i) => {
@@ -75,7 +76,10 @@ export function applyDart(state: Three21Match, dart: Dart): Move<Three21Match> {
   const turnDarts = [...state.turnDarts, dart]
   if (turnDarts.length >= DARTS_PER_TURN) {
     const turnEnded: DomainEvent = { type: 'TurnEnded', player: currentPlayer }
-    return { state: { ...state, players, turnDarts: [], currentPlayer: (currentPlayer + 1) % config.playerCount }, events: [...events, turnEnded] }
+    return {
+      state: { ...state, players, turnDarts: [], currentPlayer: (currentPlayer + 1) % config.playerCount },
+      events: [...events, turnEnded],
+    }
   }
   return { state: { ...state, players, turnDarts }, events }
 }

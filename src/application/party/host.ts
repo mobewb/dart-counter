@@ -63,7 +63,18 @@ interface Options {
  * Hosts a party over `link`: owns the match, validates the guests' intents,
  * saves each change, and sends every guest a full snapshot after each one.
  */
-export function hostPartyMatch(link: HostLink, { repository, current, bindings: bound = {}, admin = null, guests = new Map(), removed: removedBefore = {}, now = Date.now }: Options): PartyMatchHost {
+export function hostPartyMatch(
+  link: HostLink,
+  {
+    repository,
+    current,
+    bindings: bound = {},
+    admin = null,
+    guests = new Map(),
+    removed: removedBefore = {},
+    now = Date.now,
+  }: Options,
+): PartyMatchHost {
   let bindings = bound
   let removed = removedBefore
   let match: Match = openMatch(current.setup, current.darts)
@@ -76,14 +87,23 @@ export function hostPartyMatch(link: HostLink, { repository, current, bindings: 
 
   const deviceOf = (name: string, player: number): PlayerDevice =>
     isBound(bindings, player) ? 'guest' : admin !== null && sameName(name, admin) ? 'host' : null
-  const players = (): PartyPlayer[] => match.setup.names.map((name, player) => {
-    const device = deviceOf(name, player)
-    return { name, device, online: device === 'host' || (device === 'guest' && [...joined.values()].includes(player)) }
-  })
+  const players = (): PartyPlayer[] =>
+    match.setup.names.map((name, player) => {
+      const device = deviceOf(name, player)
+      return {
+        name,
+        device,
+        online: device === 'host' || (device === 'guest' && [...joined.values()].includes(player)),
+      }
+    })
   let state: PartyMatchHostState = { match, players: players(), bindings, removed }
 
   const reply = replyOver(link)
-  const snapshotFor = (you: number | null): PartySnapshot => ({ match: { id: current.id, setup: toMatchSetup(match.setup), darts: [...match.darts] }, players: state.players, you })
+  const snapshotFor = (you: number | null): PartySnapshot => ({
+    match: { id: current.id, setup: toMatchSetup(match.setup), darts: [...match.darts] },
+    players: state.players,
+    you,
+  })
 
   function changed() {
     state = { match, players: players(), bindings, removed }
@@ -130,10 +150,13 @@ export function hostPartyMatch(link: HostLink, { repository, current, bindings: 
     return undefined
   }
 
-  const unsubscribe = [onGuestMessages(link, intent), link.onDisconnect((peer) => {
-    tokens.delete(peer)
-    if (joined.delete(peer)) changed()
-  })]
+  const unsubscribe = [
+    onGuestMessages(link, intent),
+    link.onDisconnect((peer) => {
+      tokens.delete(peer)
+      if (joined.delete(peer)) changed()
+    }),
+  ]
 
   // The guests handed over by the lobby get the match straight away.
   if (joined.size > 0) changed()
@@ -145,7 +168,14 @@ export function hostPartyMatch(link: HostLink, { repository, current, bindings: 
     undo: () => play(undoDart(match)),
     removePlayer(player) {
       // Its phone may be offline: it is told when it comes back.
-      removed = { ...removed, ...Object.fromEntries(Object.keys(bindings).filter((token) => bindings[token] === player).map((token) => [token, 'match'])) }
+      removed = {
+        ...removed,
+        ...Object.fromEntries(
+          Object.keys(bindings)
+            .filter((token) => bindings[token] === player)
+            .map((token) => [token, 'match']),
+        ),
+      }
       bindings = Object.fromEntries(Object.entries(bindings).filter(([, bound]) => bound !== player))
       joined.forEach((you, peer) => {
         if (you !== player) return

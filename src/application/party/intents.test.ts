@@ -25,8 +25,14 @@ describe('who may throw', () => {
   })
 
   it('lets no one throw or undo once the match is over', () => {
-    const won = openMatch(startMatch({ mode: 'x01', names: ['Ann'], options: { startScore: 301, doubleIn: false, doubleOut: false, legsToWinSet: 1, setsToWinMatch: 1 } }),
-      [...Array.from({ length: 5 }, () => ({ segment: 20, multiplier: 3 }) as Dart), { segment: 1, multiplier: 1 }])
+    const won = openMatch(
+      startMatch({
+        mode: 'x01',
+        names: ['Ann'],
+        options: { startScore: 301, doubleIn: false, doubleOut: false, legsToWinSet: 1, setsToWinMatch: 1 },
+      }),
+      [...Array.from({ length: 5 }, () => ({ segment: 20, multiplier: 3 }) as Dart), { segment: 1, multiplier: 1 }],
+    )
     expect(won.state.status).toBe('finished')
     expect(mayThrow(won, 0)).toBe(false)
     expect(mayUndo(won, 0)).toBe(false)
@@ -44,7 +50,7 @@ describe('who may undo', () => {
     expect(mayUndo(openMatch(solo, misses(3)), 1)).toBe(false)
   })
 
-  it('never lets a player undo across turns, or the other side\'s darts', () => {
+  it("never lets a player undo across turns, or the other side's darts", () => {
     expect(mayUndo(openMatch(solo), 0)).toBe(false)
     expect(mayUndo(openMatch(solo, misses(1)), 1)).toBe(false)
     expect(mayUndo(openMatch(solo, misses(4)), 1)).toBe(true)
@@ -59,7 +65,7 @@ describe('who may undo', () => {
     expect(mayUndo(openMatch(alone, misses(4)), 0)).toBe(true)
   })
 
-  it('lets a team member undo their side\'s darts of the current turn, whoever entered them', () => {
+  it("lets a team member undo their side's darts of the current turn, whoever entered them", () => {
     expect(mayUndo(openMatch(teams, misses(1)), 0)).toBe(true)
     expect(mayUndo(openMatch(teams, misses(1)), 2)).toBe(true)
     expect(mayUndo(openMatch(teams, misses(1)), 1)).toBe(false)

@@ -68,7 +68,9 @@ export async function expectSideBySide(left: Locator, rightSide: Locator) {
 /** `top` sits wholly above `below`. */
 export async function expectStacked(top: Locator, below: Locator) {
   const [a, b] = await Promise.all([boxOf(top), boxOf(below)])
-  expect(bottom(a), `${top} at ${describe(a)}, ${below} at ${describe(b)}: not stacked`).toBeLessThanOrEqual(b.y + SLACK)
+  expect(bottom(a), `${top} at ${describe(a)}, ${below} at ${describe(b)}: not stacked`).toBeLessThanOrEqual(
+    b.y + SLACK,
+  )
 }
 
 /** `inner` lies within `outer`'s box. */
@@ -97,7 +99,8 @@ export async function expectCappedAndCentred(locator: Locator, max: number, tole
 /** Every element is at least `min` pixels tall, measured in one round trip. */
 export async function expectAllAtLeastTall(items: Locator, min: number) {
   const heights = await items.evaluateAll((elements) =>
-    elements.map((element) => ({ name: element.textContent ?? '', height: element.getBoundingClientRect().height })))
+    elements.map((element) => ({ name: element.textContent ?? '', height: element.getBoundingClientRect().height })),
+  )
   for (const { name, height } of heights) expect(height, `${name} is too short`).toBeGreaterThanOrEqual(min)
 }
 
@@ -119,7 +122,12 @@ function expectCentred(inner: Box, outer: Box, what: string, tolerance: number) 
 async function pageExtent(page: Page) {
   return page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement
-    return { scrollWidth: root.scrollWidth, scrollHeight: root.scrollHeight, clientWidth: root.clientWidth, clientHeight: root.clientHeight }
+    return {
+      scrollWidth: root.scrollWidth,
+      scrollHeight: root.scrollHeight,
+      clientWidth: root.clientWidth,
+      clientHeight: root.clientHeight,
+    }
   })
 }
 

@@ -6,7 +6,7 @@ import { expect } from '../support/test'
 test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait only')
 
 test.describe('the party lobby', () => {
-  test('two guests on their own phones appear in the host\'s lobby by name', async ({ page, network }) => {
+  test("two guests on their own phones appear in the host's lobby by name", async ({ page, network }) => {
     const code = await hostParty(page, 'Max')
     const ann = await network.phone()
     const bob = await network.phone()
@@ -44,7 +44,9 @@ test.describe('the party lobby', () => {
 
     await lobby.player('Cidou').getByRole('combobox', { name: 'Link Cidou to' }).selectOption('Cid')
     await expect(lobby.players).toHaveText([/Max/, /Cid/])
-    await expect(guest.getByRole('list', { name: 'Players' }).getByRole('listitem').filter({ hasText: 'Cid' })).toHaveText(/you/i)
+    await expect(
+      guest.getByRole('list', { name: 'Players' }).getByRole('listitem').filter({ hasText: 'Cid' }),
+    ).toHaveText(/you/i)
 
     await lobby.newPlayer.fill('Dan')
     await lobby.add.click()

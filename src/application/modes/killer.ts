@@ -38,11 +38,16 @@ export const killerModule: ModeModule<'killer'> = {
   calls: ({ last, sideNames }) =>
     last.events.flatMap((e): Call[] => {
       switch (e.type) {
-        case 'NumberDrawn': return [{ type: 'drawn', player: sideNames[e.player]!, number: e.number }]
-        case 'KillerArmed': return [{ type: 'killer', player: sideNames[e.player]! }]
-        case 'PlayerEliminated': return [{ type: 'out', player: sideNames[e.player]! }]
-        case 'MatchWon': return [{ type: 'winner', winner: sideNames[e.player]! }]
-        default: return []
+        case 'NumberDrawn':
+          return [{ type: 'drawn', player: sideNames[e.player]!, number: e.number }]
+        case 'KillerArmed':
+          return [{ type: 'killer', player: sideNames[e.player]! }]
+        case 'PlayerEliminated':
+          return [{ type: 'out', player: sideNames[e.player]! }]
+        case 'MatchWon':
+          return [{ type: 'winner', winner: sideNames[e.player]! }]
+        default:
+          return []
       }
     }),
 

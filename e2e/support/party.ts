@@ -16,11 +16,16 @@ function bridgedChannel(flag: string) {
   type Channel = EventTarget & { name: string; id: string }
   const channels = new Set<Channel>()
   const relay = (name: string, json: string, from: string) =>
-    (window as unknown as { __partyRelay: (name: string, json: string, from: string) => void }).__partyRelay(name, json, from)
+    (window as unknown as { __partyRelay: (name: string, json: string, from: string) => void }).__partyRelay(
+      name,
+      json,
+      from,
+    )
   ;(window as unknown as Record<string, unknown>)[flag] = true
   ;(window as unknown as Record<string, unknown>).__partyDeliver = (name: string, json: string, from: string) => {
     channels.forEach((channel) => {
-      if (channel.name === name && channel.id !== from) channel.dispatchEvent(new MessageEvent('message', { data: JSON.parse(json) }))
+      if (channel.name === name && channel.id !== from)
+        channel.dispatchEvent(new MessageEvent('message', { data: JSON.parse(json) }))
     })
   }
   class BridgedChannel extends EventTarget {
@@ -53,7 +58,17 @@ function partyNetwork(browser: Browser, device: Device, baseURL: string | undefi
     await context.exposeFunction('__partyRelay', (name: string, json: string, from: string) => {
       for (const page of contexts.flatMap((c) => c.pages())) {
         const delivered = (queues.get(page) ?? Promise.resolve())
-          .then(() => page.evaluate(([n, j, f]) => (window as unknown as { __partyDeliver: (n: string, j: string, f: string) => void }).__partyDeliver(n, j, f), [name, json, from] as const))
+          .then(() =>
+            page.evaluate(
+              ([n, j, f]) =>
+                (window as unknown as { __partyDeliver: (n: string, j: string, f: string) => void }).__partyDeliver(
+                  n,
+                  j,
+                  f,
+                ),
+              [name, json, from] as const,
+            ),
+          )
           .catch(() => {})
         queues.set(page, delivered)
       }
@@ -134,7 +149,12 @@ export async function joinParty(page: Page, code: string, name: string) {
 }
 
 /** Hosts a party as Max, has each guest join on their own phone, and starts the match from the lobby (X01 501 by default). */
-export async function playParty(page: Page, network: { phone(): Promise<Page> }, guests: string[], { teams = false } = {}) {
+export async function playParty(
+  page: Page,
+  network: { phone(): Promise<Page> },
+  guests: string[],
+  { teams = false } = {},
+) {
   const code = await hostParty(page, 'Max')
   const phones: Page[] = []
   for (const name of guests) {
@@ -153,7 +173,8 @@ export async function playParty(page: Page, network: { phone(): Promise<Page> },
 }
 
 /** The keypad's button for a single `segment`. */
-export const key = (page: Page, segment: number) => matchScreen(page).keypad.getByRole('button', { name: String(segment), exact: true })
+export const key = (page: Page, segment: number) =>
+  matchScreen(page).keypad.getByRole('button', { name: String(segment), exact: true })
 
 /** Enters singles on a phone's keypad. */
 export async function enter(page: Page, ...segments: number[]) {
@@ -169,7 +190,10 @@ export function adminPanel(page: Page) {
     /** Removes a guest's phone, through the confirm dialog. */
     async remove(name: string) {
       await players.getByRole('button', { name: `Remove ${name}` }).click()
-      await page.getByRole('dialog', { name: `Remove ${name} from the party?` }).getByRole('button', { name: `Remove ${name}` }).click()
+      await page
+        .getByRole('dialog', { name: `Remove ${name} from the party?` })
+        .getByRole('button', { name: `Remove ${name}` })
+        .click()
     },
     /** Ends the match, through the confirm dialog: the party goes back to the lobby. */
     async endMatch() {

@@ -8,19 +8,32 @@ function phrase(call: Call, t: (key: Key) => string): string {
   const fill = (key: Key, values: Record<string, string | number>) =>
     t(key).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
   switch (call.type) {
-    case 'visit': return call.score === 180 ? t('say180') : call.score >= 100 ? `${call.score}!` : String(call.score)
-    case 'noScore': return t('sayNoScore')
-    case 'bust': return t('sayBust')
-    case 'gameShot': return t('sayGameShot')
-    case 'matchShot': return fill('sayMatchShot', { name: call.winner })
-    case 'winner': return fill('sayWinner', { name: call.winner })
-    case 'require': return fill('sayRequire', { name: call.player, n: call.remaining })
-    case 'next': return fill('sayNext', { name: call.player })
-    case 'drawn': return fill('sayDrawn', { name: call.player, n: call.number })
-    case 'killer': return fill('sayKiller', { name: call.player })
-    case 'out': return fill('sayOut', { name: call.player })
-    case 'roundLimit': return fill('sayRoundLimit', { name: call.player })
-    case 'suddenDeath': return t('saySuddenDeath')
+    case 'visit':
+      return call.score === 180 ? t('say180') : call.score >= 100 ? `${call.score}!` : String(call.score)
+    case 'noScore':
+      return t('sayNoScore')
+    case 'bust':
+      return t('sayBust')
+    case 'gameShot':
+      return t('sayGameShot')
+    case 'matchShot':
+      return fill('sayMatchShot', { name: call.winner })
+    case 'winner':
+      return fill('sayWinner', { name: call.winner })
+    case 'require':
+      return fill('sayRequire', { name: call.player, n: call.remaining })
+    case 'next':
+      return fill('sayNext', { name: call.player })
+    case 'drawn':
+      return fill('sayDrawn', { name: call.player, n: call.number })
+    case 'killer':
+      return fill('sayKiller', { name: call.player })
+    case 'out':
+      return fill('sayOut', { name: call.player })
+    case 'roundLimit':
+      return fill('sayRoundLimit', { name: call.player })
+    case 'suddenDeath':
+      return t('saySuddenDeath')
   }
 }
 
@@ -69,7 +82,11 @@ export function useCaller(match: Match, settings: Settings) {
     if (!thrown || (!settings.caller && !settings.haptics)) return
     const said = match.calls
     if (settings.haptics) vibrate(said)
-    if (settings.caller) speak(said.map((call) => ({ text: phrase(call, t), mood: mood(call) })), lang)
+    if (settings.caller)
+      speak(
+        said.map((call) => ({ text: phrase(call, t), mood: mood(call) })),
+        lang,
+      )
     // Only a change of the dart log triggers a call, not a change of language or settings.
   }, [match.darts])
 }

@@ -38,7 +38,12 @@ async function party() {
   await repository.saveCurrent(started)
   const link = await transport.host(CODE)
   const host = hostPartyMatch(link, { repository, current: started, bindings })
-  const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
+  const ann = guestParty(await transport.join(CODE), {
+    name: 'Ann',
+    token: 'token-Ann',
+    reconnect: () => transport.join(CODE),
+    retryEvery: 5,
+  })
   await settle()
   /** The host's app comes back after a reload: the saved match, under the same room code. */
   const reload = async () => {

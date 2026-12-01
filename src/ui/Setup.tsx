@@ -34,7 +34,18 @@ function assignmentOf(teams: Sides | undefined, count: number): number[] {
 /** The setup's two forms, shown one after the other. */
 type Step = 'game' | 'players'
 
-const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
+const KONAMI = [
+  'ArrowUp',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowLeft',
+  'ArrowRight',
+  'b',
+  'a',
+]
 
 /** Calls `onCode` when the Konami code is typed. */
 function useKonami(onCode: () => void) {
@@ -99,7 +110,12 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   // Who can throw first: one per player, or one per team. Side order matches the domain's.
   // The drawn side falls back to the first side whenever the players shrank below it;
   // derived so the render is always in range, the effect then resets the stored draw.
-  const { teamMode, sides, starter: startingSide, canStart: twoTeams } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
+  const {
+    teamMode,
+    sides,
+    starter: startingSide,
+    canStart: twoTeams,
+  } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
   const sideCount = sides.length
   const enoughSides = sideCount >= modules[kind].minSides
   const canStart = twoTeams && enoughSides
@@ -129,15 +145,26 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   useEffect(() => void (night && findEgg('night')), [night, findEgg])
 
   const start = () => {
-    onStart(game.start({ names: names.map((_, i) => displayName(i)), teams: teamMode ? teams : undefined, starter: startingSide }))
+    onStart(
+      game.start({
+        names: names.map((_, i) => displayName(i)),
+        teams: teamMode ? teams : undefined,
+        starter: startingSide,
+      }),
+    )
   }
 
   if (step === 'players') {
     return (
       <main className="screen setup">
         <header className="topbar">
-          <button className="ghost" onClick={() => goTo('game')} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
-          <h1 ref={heading} tabIndex={-1} className="topbar__info"><strong>{t(registry[kind].label)}</strong>{kind === 'x01' && <span>{startScore}</span>}</h1>
+          <button className="ghost" onClick={() => goTo('game')} aria-label={t('back')}>
+            ←<span className="label"> {t('back')}</span>
+          </button>
+          <h1 ref={heading} tabIndex={-1} className="topbar__info">
+            <strong>{t(registry[kind].label)}</strong>
+            {kind === 'x01' && <span>{startScore}</span>}
+          </h1>
           <span />
         </header>
 
@@ -157,7 +184,11 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
                   onChange={(e) => setNames((prev) => prev.map((n, j) => (j === i ? e.target.value : n)))}
                 />
                 {teamMode && (
-                  <button className={`team-badge team-${teams[i]}`} onClick={() => cycleTeam(i)} aria-label={`${displayName(i)}, ${t('team')} ${teams[i]! + 1}. ${t('changeTeam')}`}>
+                  <button
+                    className={`team-badge team-${teams[i]}`}
+                    onClick={() => cycleTeam(i)}
+                    aria-label={`${displayName(i)}, ${t('team')} ${teams[i]! + 1}. ${t('changeTeam')}`}
+                  >
                     T{teams[i]! + 1}
                   </button>
                 )}
@@ -186,13 +217,19 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
           <section className="card">
             <div className="card__row">
               <h2>{t('whoStarts')}</h2>
-              <button className="draw-btn" onClick={drawStarter}>🎲 {t('drawStarter')}</button>
+              <button className="draw-btn" onClick={drawStarter}>
+                🎲 {t('drawStarter')}
+              </button>
             </div>
-            <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', sideName(startingSide))}</p>
+            <p className="hint" aria-live="polite">
+              {t('startsFirst').replace('{name}', sideName(startingSide))}
+            </p>
           </section>
         )}
 
-        <button className="cta" onClick={start} disabled={!canStart}>{t('start')}</button>
+        <button className="cta" onClick={start} disabled={!canStart}>
+          {t('start')}
+        </button>
       </main>
     )
   }
@@ -200,15 +237,25 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   return (
     <main className="screen setup">
       <header className="hero">
-        <button className="history-link" onClick={onHistory}>{t('history')}</button>
+        <button className="history-link" onClick={onHistory}>
+          {t('history')}
+        </button>
         {/* Shows the language in use; tapping switches to the other one. */}
-        <button className="lang" onClick={() => setLang(lang === 'fr' ? 'en' : 'fr')} aria-label={t('switchLanguage')}>{lang === 'fr' ? 'FR' : 'EN'}</button>
+        <button className="lang" onClick={() => setLang(lang === 'fr' ? 'en' : 'fr')} aria-label={t('switchLanguage')}>
+          {lang === 'fr' ? 'FR' : 'EN'}
+        </button>
         {/* Not a control: tapping it is an easter egg. */}
         <span className="hero__mark" onClick={spinLogo}>
           <Logo className={`hero__logo${spinning ? ' is-spinning' : ''}`} onAnimationEnd={() => setSpinning(false)} />
-          {ghost && <span className="hero__ghost" aria-hidden="true">👻</span>}
+          {ghost && (
+            <span className="hero__ghost" aria-hidden="true">
+              👻
+            </span>
+          )}
         </span>
-        <h1 ref={heading} tabIndex={-1}>Dart<span>Counter</span></h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Dart<span>Counter</span>
+        </h1>
         <p>{t(night ? 'nightTagline' : 'tagline')}</p>
       </header>
 
@@ -216,20 +263,34 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
 
       <section className="card">
         <h2>{t('sound')}</h2>
-        <Toggle label={t('callerVoice')} checked={settings.caller} onChange={(caller) => onSettings({ ...settings, caller })} />
-        <Toggle label={t('vibration')} checked={settings.haptics} onChange={(haptics) => onSettings({ ...settings, haptics })} />
+        <Toggle
+          label={t('callerVoice')}
+          checked={settings.caller}
+          onChange={(caller) => onSettings({ ...settings, caller })}
+        />
+        <Toggle
+          label={t('vibration')}
+          checked={settings.haptics}
+          onChange={(haptics) => onSettings({ ...settings, haptics })}
+        />
       </section>
 
       <section className="card">
         <h2>{t('party')}</h2>
         <p className="hint">{t('partyHint')}</p>
         <div className="party-entries">
-          <button className="draw-btn" onClick={onHostParty}>{t('hostParty')}</button>
-          <button className="draw-btn" onClick={onJoinParty}>{t('joinParty')}</button>
+          <button className="draw-btn" onClick={onHostParty}>
+            {t('hostParty')}
+          </button>
+          <button className="draw-btn" onClick={onJoinParty}>
+            {t('joinParty')}
+          </button>
         </div>
       </section>
 
-      <button className="cta" onClick={() => goTo('players')}>{t('nextPlayers')} →</button>
+      <button className="cta" onClick={() => goTo('players')}>
+        {t('nextPlayers')} →
+      </button>
     </main>
   )
 }

@@ -1,4 +1,10 @@
-import { transportError, type GuestLink, type HostLink, type PartyTransport, type PeerId } from '../../application/party/transport'
+import {
+  transportError,
+  type GuestLink,
+  type HostLink,
+  type PartyTransport,
+  type PeerId,
+} from '../../application/party/transport'
 import { listeners } from './listeners'
 
 /** What goes over a room's channel. Every end of the room hears every frame and keeps those addressed to it. */
@@ -32,17 +38,22 @@ function channelOf(name: string) {
   const channel = new BroadcastChannel(name)
   return {
     post: (frame: Frame) => channel.postMessage(frame),
-    listen: (handle: (frame: Frame) => void) => channel.addEventListener('message', (event) => handle((event as MessageEvent<Frame>).data)),
+    listen: (handle: (frame: Frame) => void) =>
+      channel.addEventListener('message', (event) => handle((event as MessageEvent<Frame>).data)),
     close: () => channel.close(),
   }
 }
 
 /** Resolves once `answered` sees a matching frame, or with false after `timeout` ms. */
-function waitFor(channel: ReturnType<typeof channelOf>, answered: (frame: Frame) => boolean, timeout: number): Promise<boolean> {
+function waitFor(
+  channel: ReturnType<typeof channelOf>,
+  answered: (frame: Frame) => boolean,
+  timeout: number,
+): Promise<boolean> {
   return new Promise((resolve) => {
     let done = false
     const finish = (result: boolean) => {
-      if (!done) (done = true), resolve(result)
+      if (!done) ((done = true), resolve(result))
     }
     channel.listen((frame) => answered(frame) && finish(true))
     setTimeout(() => finish(false), timeout)
@@ -61,7 +72,11 @@ function every(heartbeat: number | undefined, beat: () => void): () => void {
  * over BroadcastChannel. A fake for tests and local demos: it does not cross
  * browser profiles or devices.
  */
-export function createBroadcastChannelTransport({ namespace = 'dart-counter-party', timeout = 200, heartbeat }: Options = {}): PartyTransport {
+export function createBroadcastChannelTransport({
+  namespace = 'dart-counter-party',
+  timeout = 200,
+  heartbeat,
+}: Options = {}): PartyTransport {
   const nameOf = (code: string) => `${namespace}:${code}`
   const lost = heartbeat === undefined ? Infinity : heartbeat * 4
 
@@ -97,9 +112,11 @@ export function createBroadcastChannelTransport({ namespace = 'dart-counter-part
         channel.post({ kind: 'accept', to: frame.from, from: me })
         connected.emit(frame.from)
       } else if (frame.kind === 'leave') forget(frame.from)
-      else if (frame.kind === 'toHost' && guests.has(frame.from)) heard(frame.from), received.emit(frame.from, frame.payload)
+      else if (frame.kind === 'toHost' && guests.has(frame.from))
+        (heard(frame.from), received.emit(frame.from, frame.payload))
       // A guest of the host this one replaces (e.g. before a reload) learns it must join again.
-      else if (frame.kind === 'guestBeat') guests.has(frame.from) ? heard(frame.from) : channel.post({ kind: 'drop', to: frame.from })
+      else if (frame.kind === 'guestBeat')
+        guests.has(frame.from) ? heard(frame.from) : channel.post({ kind: 'drop', to: frame.from })
     })
     const stopBeating = every(heartbeat, () => {
       channel.post({ kind: 'hostBeat', from: me })
@@ -141,10 +158,10 @@ export function createBroadcastChannelTransport({ namespace = 'dart-counter-part
 
     channel.listen((frame) => {
       if (!open) return
-      if (frame.kind === 'accept' && frame.to === me) (host = frame.from), (lastHeard = Date.now())
+      if (frame.kind === 'accept' && frame.to === me) ((host = frame.from), (lastHeard = Date.now()))
       else if (frame.kind === 'hostBeat' && frame.from === host) lastHeard = Date.now()
-      else if (frame.kind === 'toGuest' && frame.to === me) (lastHeard = Date.now()), received.emit(frame.payload)
-      else if (frame.kind === 'drop' && frame.to === me) end(), dropped.emit()
+      else if (frame.kind === 'toGuest' && frame.to === me) ((lastHeard = Date.now()), received.emit(frame.payload))
+      else if (frame.kind === 'drop' && frame.to === me) (end(), dropped.emit())
     })
     channel.post({ kind: 'connect', from: me })
     if (!(await waitFor(channel, (frame) => frame.kind === 'accept' && frame.to === me, timeout))) {
@@ -152,7 +169,7 @@ export function createBroadcastChannelTransport({ namespace = 'dart-counter-part
       throw transportError('unreachable')
     }
     stopBeating = every(heartbeat, () => {
-      if (Date.now() - lastHeard > lost) return end(), dropped.emit()
+      if (Date.now() - lastHeard > lost) return (end(), dropped.emit())
       channel.post({ kind: 'guestBeat', from: me })
     })
 

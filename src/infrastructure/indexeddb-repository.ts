@@ -27,7 +27,12 @@ function open(factory: IDBFactory): Promise<IDBDatabase> {
 }
 
 /** Runs `run` in a transaction on `store` and resolves once the transaction is committed. */
-async function inStore<T>(db: Promise<IDBDatabase>, store: string, mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function inStore<T>(
+  db: Promise<IDBDatabase>,
+  store: string,
+  mode: IDBTransactionMode,
+  run: (s: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   const tx = (await db).transaction(store, mode)
   const committed = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
@@ -45,12 +50,15 @@ export function createIndexedDbRepository(factory: IDBFactory | undefined = glob
 
   return {
     loadCurrent: () => inStore<CurrentMatch | undefined>(connect(), CURRENT, 'readonly', (s) => s.get(CURRENT_KEY)),
-    saveCurrent: async (match) => void (await inStore(connect(), CURRENT, 'readwrite', (s) => s.put(match, CURRENT_KEY))),
+    saveCurrent: async (match) =>
+      void (await inStore(connect(), CURRENT, 'readwrite', (s) => s.put(match, CURRENT_KEY))),
     clearCurrent: async () => void (await inStore(connect(), CURRENT, 'readwrite', (s) => s.delete(CURRENT_KEY))),
     saveFinished: async (match) => void (await inStore(connect(), MATCHES, 'readwrite', (s) => s.put(match))),
     removeFinished: async (id) => void (await inStore(connect(), MATCHES, 'readwrite', (s) => s.delete(id))),
     listFinished: async () => {
-      const matches = await inStore<FinishedMatch[]>(connect(), MATCHES, 'readonly', (s) => s.index('finishedAt').getAll())
+      const matches = await inStore<FinishedMatch[]>(connect(), MATCHES, 'readonly', (s) =>
+        s.index('finishedAt').getAll(),
+      )
       return matches.reverse()
     },
   }

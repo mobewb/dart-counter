@@ -27,16 +27,26 @@ function useClockView({ sides, state: match }: ViewProps<'clock'>) {
             value={value(shown)}
             done={match.players[shown]!.progress / steps}
             winner={match.winner === shown}
-            meta={<span><b>{match.players[shown]!.progress}</b> / {steps}</span>}
+            meta={
+              <span>
+                <b>{match.players[shown]!.progress}</b> / {steps}
+              </span>
+            }
           />
           <Rivals
-            rivals={match.players.flatMap((p, i) => i === shown ? [] : [{
-              name: sides[i]!,
-              value: value(i),
-              done: p.progress / steps,
-              winner: match.winner === i,
-              meta: `${p.progress} / ${steps}`,
-            }])}
+            rivals={match.players.flatMap((p, i) =>
+              i === shown
+                ? []
+                : [
+                    {
+                      name: sides[i]!,
+                      value: value(i),
+                      done: p.progress / steps,
+                      winner: match.winner === i,
+                      meta: `${p.progress} / ${steps}`,
+                    },
+                  ],
+            )}
           />
         </>
       )

@@ -9,18 +9,27 @@ import { createStubBroker } from './stub-peerjs'
 type Network = () => PartyTransport
 
 const adapters: [string, () => Network][] = [
-  ['in-memory hub', () => {
-    const hub = createMemoryTransport()
-    return () => hub
-  }],
-  ['BroadcastChannel', () => {
-    const namespace = `test-${crypto.randomUUID()}`
-    return () => createBroadcastChannelTransport({ namespace, timeout: 50 })
-  }],
-  ['PeerJS (stubbed)', () => {
-    const broker = createStubBroker()
-    return () => createPeerJsTransport({ loadPeer: broker.load, timeout: 100 })
-  }],
+  [
+    'in-memory hub',
+    () => {
+      const hub = createMemoryTransport()
+      return () => hub
+    },
+  ],
+  [
+    'BroadcastChannel',
+    () => {
+      const namespace = `test-${crypto.randomUUID()}`
+      return () => createBroadcastChannelTransport({ namespace, timeout: 50 })
+    },
+  ],
+  [
+    'PeerJS (stubbed)',
+    () => {
+      const broker = createStubBroker()
+      return () => createPeerJsTransport({ loadPeer: broker.load, timeout: 100 })
+    },
+  ],
 ]
 
 /** Collects what one end receives. */

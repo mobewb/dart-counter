@@ -23,7 +23,10 @@ async function lobby(admin: string | null = 'Max') {
 
 describe('the host lobby', () => {
   it('starts with the admin as the only player, or nobody if the admin is not playing', async () => {
-    expect((await lobby('Max')).host.getState()).toMatchObject({ code: CODE, players: [{ name: 'Max', device: 'host', online: true }] })
+    expect((await lobby('Max')).host.getState()).toMatchObject({
+      code: CODE,
+      players: [{ name: 'Max', device: 'host', online: true }],
+    })
     expect((await lobby(null)).host.getState().players).toEqual([])
   })
 
@@ -195,7 +198,12 @@ describe('the host lobby after the host reloads', () => {
     const transport = createMemoryTransport()
     const gone = await transport.host(CODE)
     const before = hostLobby(gone, { admin: 'Max' })
-    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
+    const ann = guestParty(await transport.join(CODE), {
+      name: 'Ann',
+      token: 'token-Ann',
+      reconnect: () => transport.join(CODE),
+      retryEvery: 5,
+    })
     await settle()
     before.addPlayer('Cid')
     const saved = before.getState()
@@ -206,7 +214,11 @@ describe('the host lobby after the host reloads', () => {
     const after = hostLobby(await transport.host(CODE, { reclaim: true }), { admin: 'Someone else', restore: saved })
     expect(after.getState()).toMatchObject({
       code: CODE,
-      players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }, { name: 'Cid', device: null, online: false }],
+      players: [
+        { name: 'Max', device: 'host', online: true },
+        { name: 'Ann', device: 'guest', online: false },
+        { name: 'Cid', device: null, online: false },
+      ],
       bindings: { 'token-Ann': 1 },
     })
     await vi.waitFor(() => expect(ann.getState()).toMatchObject({ status: 'joined', you: 1 }))

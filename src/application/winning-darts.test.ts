@@ -9,7 +9,11 @@ const d = (n: number): Dart => ({ segment: n, multiplier: 2 })
 const t = (n: number): Dart => ({ segment: n, multiplier: 3 })
 
 const x01 = (doubleOut: boolean) =>
-  startMatch({ mode: 'x01', names: ['Ann'], options: { startScore: 301, doubleIn: false, doubleOut, legsToWinSet: 1, setsToWinMatch: 1 } })
+  startMatch({
+    mode: 'x01',
+    names: ['Ann'],
+    options: { startScore: 301, doubleIn: false, doubleOut, legsToWinSet: 1, setsToWinMatch: 1 },
+  })
 
 describe('winning darts', () => {
   it('offers the double that finishes an X01 leg on double out', () => {
@@ -23,7 +27,11 @@ describe('winning darts', () => {
   })
 
   it('offers the dart that wins a leg, not only the match', () => {
-    const setup = startMatch({ mode: 'x01', names: ['Ann'], options: { startScore: 301, doubleIn: false, doubleOut: true, legsToWinSet: 2, setsToWinMatch: 1 } })
+    const setup = startMatch({
+      mode: 'x01',
+      names: ['Ann'],
+      options: { startScore: 301, doubleIn: false, doubleOut: true, legsToWinSet: 2, setsToWinMatch: 1 },
+    })
     expect(winningDarts(openMatch(setup, [t(20), t(20), t(20), t(20), t(7)]))).toEqual([d(20)])
   })
 
@@ -54,9 +62,30 @@ describe('winning darts', () => {
 
     it('offers nothing when the leader wins anyway, even by busting', () => {
       const miss: Dart = { segment: 0, multiplier: 1 }
-      const setup = startMatch({ mode: 'x01', names: ['Ann', 'Bob'], maxRounds: 3, options: { startScore: 301, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 } })
+      const setup = startMatch({
+        mode: 'x01',
+        names: ['Ann', 'Bob'],
+        maxRounds: 3,
+        options: { startScore: 301, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 },
+      })
       // Last round: Ann is still on 301, Bob on 40. A bust ends Bob's turn, and the limit then hands him the match.
-      const match = openMatch(setup, [miss, miss, miss, t(20), t(20), t(20), miss, miss, miss, t(20), t(7), miss, miss, miss, miss])
+      const match = openMatch(setup, [
+        miss,
+        miss,
+        miss,
+        t(20),
+        t(20),
+        t(20),
+        miss,
+        miss,
+        miss,
+        t(20),
+        t(7),
+        miss,
+        miss,
+        miss,
+        miss,
+      ])
       expect(winningDarts(match)).toEqual([])
     })
   })

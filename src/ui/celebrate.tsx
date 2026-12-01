@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { loadEggs, saveEggs } from '../infrastructure/preferences'
 import { EGGS, eggCopy, type EggId } from './achievement-copy'
 import { useI18n } from './i18n'
@@ -28,26 +38,35 @@ const COLORS = ['var(--accent)', 'var(--accent2)', 'var(--gold)', 'var(--hot)', 
 /** One burst of confetti; remounted for each burst. Hidden with reduced motion. */
 function Confetti() {
   const pieces = useMemo(
-    () => Array.from({ length: 70 }, (_, i) => ({
-      '--x': `${Math.random() * 100}vw`,
-      '--drift': `${(Math.random() - 0.5) * 30}vw`,
-      '--spin': `${(Math.random() - 0.5) * 1440}deg`,
-      '--delay': `${Math.random() * 0.4}s`,
-      '--fall': `${1.6 + Math.random() * 0.9}s`,
-      background: COLORS[i % COLORS.length],
-    }) as CSSProperties),
+    () =>
+      Array.from(
+        { length: 70 },
+        (_, i) =>
+          ({
+            '--x': `${Math.random() * 100}vw`,
+            '--drift': `${(Math.random() - 0.5) * 30}vw`,
+            '--spin': `${(Math.random() - 0.5) * 1440}deg`,
+            '--delay': `${Math.random() * 0.4}s`,
+            '--fall': `${1.6 + Math.random() * 0.9}s`,
+            background: COLORS[i % COLORS.length],
+          }) as CSSProperties,
+      ),
     [],
   )
   return (
     <div className="confetti" aria-hidden="true">
-      {pieces.map((style, i) => <i key={i} style={style} />)}
+      {pieces.map((style, i) => (
+        <i key={i} style={style} />
+      ))}
     </div>
   )
 }
 
 export function CelebrateProvider({ children }: { children: ReactNode }) {
   const { lang, t } = useI18n()
-  const [eggs, setEggs] = useState<ReadonlySet<EggId>>(() => new Set(loadEggs().filter((egg): egg is EggId => (EGGS as readonly string[]).includes(egg))))
+  const [eggs, setEggs] = useState<ReadonlySet<EggId>>(
+    () => new Set(loadEggs().filter((egg): egg is EggId => (EGGS as readonly string[]).includes(egg))),
+  )
   const [toasts, setToasts] = useState<(Toast & { id: number })[]>([])
   const [burst, setBurst] = useState(0)
   const next = useRef(0)
@@ -67,15 +86,18 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
 
   const eggsRef = useRef(eggs)
   eggsRef.current = eggs
-  const findEgg = useCallback((egg: EggId) => {
-    if (eggsRef.current.has(egg)) return
-    const found = new Set(eggsRef.current).add(egg)
-    eggsRef.current = found
-    setEggs(found)
-    saveEggs([...found])
-    const { icon, name } = eggCopy[egg]
-    toast({ icon, title: t('secretFound'), text: name[lang] })
-  }, [lang, t, toast])
+  const findEgg = useCallback(
+    (egg: EggId) => {
+      if (eggsRef.current.has(egg)) return
+      const found = new Set(eggsRef.current).add(egg)
+      eggsRef.current = found
+      setEggs(found)
+      saveEggs([...found])
+      const { icon, name } = eggCopy[egg]
+      toast({ icon, title: t('secretFound'), text: name[lang] })
+    },
+    [lang, t, toast],
+  )
 
   const value = useMemo(() => ({ eggs, findEgg, toast, confetti }), [eggs, findEgg, toast, confetti])
   return (
@@ -85,8 +107,13 @@ export function CelebrateProvider({ children }: { children: ReactNode }) {
       <div className="toasts" role="status">
         {toasts.map((message) => (
           <div key={message.id} className="toast">
-            <span className="toast__icon" aria-hidden="true">{message.icon}</span>
-            <span><b>{message.title}</b>{message.text && <small>{message.text}</small>}</span>
+            <span className="toast__icon" aria-hidden="true">
+              {message.icon}
+            </span>
+            <span>
+              <b>{message.title}</b>
+              {message.text && <small>{message.text}</small>}
+            </span>
           </div>
         ))}
       </div>

@@ -72,25 +72,35 @@ export function withRoundLimit<Config extends RoundLimitConfig & { playerCount: 
       const move = mode.applyDart(before, dart)
       const config = (before as unknown as { config: Config }).config
       if (!config.maxRounds) return { state: { ...move.state, rounds }, events: move.events }
-      if (move.events.some((e) => e.type === 'LegWon')) return { state: { ...move.state, rounds: fresh(config) }, events: move.events }
+      if (move.events.some((e) => e.type === 'LegWon'))
+        return { state: { ...move.state, rounds: fresh(config) }, events: move.events }
 
       const ended = move.events.find((e) => e.type === 'TurnEnded')
-      if (!ended || move.state.status === 'finished' || !counts(before)) return { state: { ...move.state, rounds }, events: move.events }
+      if (!ended || move.state.status === 'finished' || !counts(before))
+        return { state: { ...move.state, rounds }, events: move.events }
 
       const turns = rounds.turns.map((n, side) => (side === ended.player ? n + 1 : n))
       const state = move.state
       const sides = turns.flatMap((_, side) => (inPlay(state, side) ? [side] : []))
-      if (sides.some((side) => turns[side]! < rounds.target)) return { state: { ...state, rounds: { ...rounds, turns } }, events: move.events }
+      if (sides.some((side) => turns[side]! < rounds.target))
+        return { state: { ...state, rounds: { ...rounds, turns } }, events: move.events }
 
       // The round is over: rank the sides that can still win.
       const still = rounds.contenders?.filter((side) => inPlay(state, side)) ?? []
       // Killer: if every contender was knocked out, the sides left compete.
       const candidates = still.length > 0 ? still : sides
-      const best = candidates.reduce((a, b) => (compare(rules.standing(state, b), rules.standing(state, a)) > 0 ? b : a))
-      const leaders = candidates.filter((side) => compare(rules.standing(state, side), rules.standing(state, best)) === 0)
+      const best = candidates.reduce((a, b) =>
+        compare(rules.standing(state, b), rules.standing(state, a)) > 0 ? b : a,
+      )
+      const leaders = candidates.filter(
+        (side) => compare(rules.standing(state, side), rules.standing(state, best)) === 0,
+      )
       if (leaders.length > 1) {
         const suddenDeath: DomainEvent = { type: 'SuddenDeath', players: leaders }
-        return { state: { ...state, rounds: { turns, target: rounds.target + 1, contenders: leaders } }, events: [...move.events, suddenDeath] }
+        return {
+          state: { ...state, rounds: { turns, target: rounds.target + 1, contenders: leaders } },
+          events: [...move.events, suddenDeath],
+        }
       }
       const reached: DomainEvent = { type: 'RoundLimitReached', player: best }
       const won = award(state, best)

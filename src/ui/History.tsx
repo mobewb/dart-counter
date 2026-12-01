@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ACHIEVEMENTS, playerAchievements, type AchievementId, type PlayerAchievements } from '../application/achievements'
+import {
+  ACHIEVEMENTS,
+  playerAchievements,
+  type AchievementId,
+  type PlayerAchievements,
+} from '../application/achievements'
 import { deleteFromHistory, loadHistory, playerRecords, type PlayerRecord } from '../application/history'
 import type { FinishedMatch, MatchRepository } from '../application/match-repository'
 import { sideNames } from '../application/match-setup'
@@ -34,18 +39,39 @@ function PlayerCard({ record }: { record: PlayerRecord }) {
           <b>{record.wins}</b> / {record.matches} {t('won')}
         </span>
       </div>
-      <div className="statline">{chips.map((chip) => <span key={chip}>{chip}</span>)}</div>
+      <div className="statline">
+        {chips.map((chip) => (
+          <span key={chip}>{chip}</span>
+        ))}
+      </div>
     </article>
   )
 }
 
-function Badge({ icon, name, how, earned, note }: { icon: string; name: string; how: string; earned: boolean; note?: string }) {
+function Badge({
+  icon,
+  name,
+  how,
+  earned,
+  note,
+}: {
+  icon: string
+  name: string
+  how: string
+  earned: boolean
+  note?: string
+}) {
   return (
     <li className={`badge${earned ? ' is-earned' : ''}`}>
-      <span className="badge__icon" aria-hidden="true">{icon}</span>
+      <span className="badge__icon" aria-hidden="true">
+        {icon}
+      </span>
       <span className="badge__text">
         <b>{name}</b>
-        <small>{how}{note && ` · ${note}`}</small>
+        <small>
+          {how}
+          {note && ` · ${note}`}
+        </small>
       </span>
     </li>
   )
@@ -53,7 +79,8 @@ function Badge({ icon, name, how, earned, note }: { icon: string; name: string; 
 
 function AchievementsCard({ player }: { player: PlayerAchievements }) {
   const { t, lang } = useI18n()
-  const date = (at: number | undefined) => (at ? new Date(at).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium' }) : undefined)
+  const date = (at: number | undefined) =>
+    at ? new Date(at).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium' }) : undefined
   // Secrets show only once earned.
   const shown = ACHIEVEMENTS.filter((a) => !a.secret || player.unlocked.has(a.id))
   const hidden = ACHIEVEMENTS.length - shown.length
@@ -61,15 +88,30 @@ function AchievementsCard({ player }: { player: PlayerAchievements }) {
     <article className="hcard">
       <div className="hcard__head">
         <strong>{player.name}</strong>
-        <span><b>{player.unlocked.size}</b> / {ACHIEVEMENTS.length}</span>
+        <span>
+          <b>{player.unlocked.size}</b> / {ACHIEVEMENTS.length}
+        </span>
       </div>
-      <div className="progress" aria-hidden="true"><i style={{ width: `${(player.unlocked.size / ACHIEVEMENTS.length) * 100}%` }} /></div>
+      <div className="progress" aria-hidden="true">
+        <i style={{ width: `${(player.unlocked.size / ACHIEVEMENTS.length) * 100}%` }} />
+      </div>
       <ul className="badges">
         {shown.map(({ id }) => {
           const { icon, name, how } = achievementCopy[id]
-          return <Badge key={id} icon={icon} name={name[lang]} how={how[lang]} earned={player.unlocked.has(id)} note={date(player.unlocked.get(id))} />
+          return (
+            <Badge
+              key={id}
+              icon={icon}
+              name={name[lang]}
+              how={how[lang]}
+              earned={player.unlocked.has(id)}
+              note={date(player.unlocked.get(id))}
+            />
+          )
         })}
-        {Array.from({ length: hidden }, (_, i) => <Badge key={`secret-${i}`} icon="❔" name={t('secret')} how={t('secretHint')} earned={false} />)}
+        {Array.from({ length: hidden }, (_, i) => (
+          <Badge key={`secret-${i}`} icon="❔" name={t('secret')} how={t('secretHint')} earned={false} />
+        ))}
       </ul>
     </article>
   )
@@ -91,9 +133,20 @@ function CatalogCard({ players }: { players: readonly PlayerAchievements[] }) {
         {shown.map(({ id }) => {
           const { icon, name, how } = achievementCopy[id]
           const by = earners(id)
-          return <Badge key={id} icon={icon} name={name[lang]} how={how[lang]} earned={by.length > 0} note={by.length > 0 ? by.join(', ') : t('nobodyYet')} />
+          return (
+            <Badge
+              key={id}
+              icon={icon}
+              name={name[lang]}
+              how={how[lang]}
+              earned={by.length > 0}
+              note={by.length > 0 ? by.join(', ') : t('nobodyYet')}
+            />
+          )
         })}
-        {Array.from({ length: hidden }, (_, i) => <Badge key={`secret-${i}`} icon="❔" name={t('secret')} how={t('secretHint')} earned={false} />)}
+        {Array.from({ length: hidden }, (_, i) => (
+          <Badge key={`secret-${i}`} icon="❔" name={t('secret')} how={t('secretHint')} earned={false} />
+        ))}
       </ul>
     </article>
   )
@@ -106,13 +159,25 @@ function EggsCard() {
     <article className="hcard">
       <div className="hcard__head">
         <strong>{t('easterEggs')}</strong>
-        <span><b>{eggs.size}</b> / {EGGS.length}</span>
+        <span>
+          <b>{eggs.size}</b> / {EGGS.length}
+        </span>
       </div>
       <p className="hint">{t('eggsHint')}</p>
       <ul className="badges">
-        {EGGS.map((egg) => eggs.has(egg)
-          ? <Badge key={egg} icon={eggCopy[egg].icon} name={eggCopy[egg].name[lang]} how={eggCopy[egg].how[lang]} earned />
-          : <Badge key={egg} icon="🥚" name="???" how={t('secretHint')} earned={false} />)}
+        {EGGS.map((egg) =>
+          eggs.has(egg) ? (
+            <Badge
+              key={egg}
+              icon={eggCopy[egg].icon}
+              name={eggCopy[egg].name[lang]}
+              how={eggCopy[egg].how[lang]}
+              earned
+            />
+          ) : (
+            <Badge key={egg} icon="🥚" name="???" how={t('secretHint')} earned={false} />
+          ),
+        )}
       </ul>
     </article>
   )
@@ -122,15 +187,31 @@ function MatchCard({ match, onDelete }: { match: FinishedMatch; onDelete: () => 
   const { t, lang } = useI18n()
   const view = registry[match.setup.mode]
   const sides = sideNames(match.setup)
-  const when = new Date(match.finishedAt).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+  const when = new Date(match.finishedAt).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
   const variant = match.setup.mode === 'x01' ? ` ${match.setup.config.startScore}` : ''
   return (
     <article className="hcard">
       <div className="hcard__head">
-        <strong>{t(view.label)}{variant}</strong>
+        <strong>
+          {t(view.label)}
+          {variant}
+        </strong>
         <span>{when}</span>
         <button className="hcard__delete" onClick={onDelete} aria-label={t('deleteMatch')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
           </svg>
         </button>
@@ -138,7 +219,10 @@ function MatchCard({ match, onDelete }: { match: FinishedMatch; onDelete: () => 
       <ul className="hcard__sides">
         {sides.map((name, i) => (
           <li key={i} className={i === match.winner ? 'is-winner' : ''}>
-            <span>{name}{i === match.winner && <span className="sr-only">, {t('winner')}</span>}</span>
+            <span>
+              {name}
+              {i === match.winner && <span className="sr-only">, {t('winner')}</span>}
+            </span>
             <b>{view.result.format(match.results[i]?.value ?? 0)}</b>
           </li>
         ))}
@@ -171,14 +255,22 @@ export function History({ repository, onBack }: Props) {
   return (
     <main className="screen history">
       <header className="topbar">
-        <button className="ghost" onClick={onBack} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
-        <h1 className="topbar__info"><strong>{t('history')}</strong></h1>
+        <button className="ghost" onClick={onBack} aria-label={t('back')}>
+          ←<span className="label"> {t('back')}</span>
+        </button>
+        <h1 className="topbar__info">
+          <strong>{t('history')}</strong>
+        </h1>
         <span />
       </header>
 
       <SegControl
         label={t('history')}
-        options={[{ value: 'players' as const, label: t('players') }, { value: 'achievements' as const, label: t('achievements') }, { value: 'matches' as const, label: t('matches') }]}
+        options={[
+          { value: 'players' as const, label: t('players') },
+          { value: 'achievements' as const, label: t('achievements') },
+          { value: 'matches' as const, label: t('matches') },
+        ]}
         value={tab}
         onChange={setTab}
       />
@@ -186,7 +278,9 @@ export function History({ repository, onBack }: Props) {
       {matches === null ? null : tab === 'achievements' ? (
         <>
           {achievements.length === 0 && <p className="hint history__empty">{t('noAchievements')}</p>}
-          {achievements.map((player) => <AchievementsCard key={player.name.toLocaleLowerCase()} player={player} />)}
+          {achievements.map((player) => (
+            <AchievementsCard key={player.name.toLocaleLowerCase()} player={player} />
+          ))}
           <CatalogCard players={achievements} />
           <EggsCard />
         </>

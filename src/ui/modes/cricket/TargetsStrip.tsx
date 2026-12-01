@@ -63,31 +63,42 @@ export function TargetsStrip({ targets, dead, spin, onSpinEnd }: Props) {
             target === 25 && 'target--bull',
             !spin && 'is-landed',
             spinning && landed.includes(i) && 'is-slam',
-          ].filter(Boolean).join(' ')
+          ]
+            .filter(Boolean)
+            .join(' ')
           return (
             <div key={i} className="target-wrap" style={{ ['--i' as string]: i }}>
-            <div className={cls}>
-              {spinning ? (
-                <div
-                  className={`target__reel${landed.includes(i) ? ' is-still' : ''}`}
-                  style={{
-                    transform: go ? `translateY(calc(var(--reel-h) * -${column.length - 1}))` : 'translateY(0)',
-                    transition: go ? `transform ${duration}ms cubic-bezier(0.12, 0.7, 0.18, 1)` : 'none',
-                  }}
-                >
-                  {column.map((n, j) => <span key={j}>{n}</span>)}
-                </div>
-              ) : (
-                <span>{label(target)}</span>
-              )}
-            </div>
-            {spinning && landed.includes(i) && (
-              <div className="sparks" aria-hidden>
-                {Array.from({ length: SPARKS }, (_, k) => (
-                  <i key={k} style={{ ['--a' as string]: `${(360 / SPARKS) * k}deg`, ['--d' as string]: `${46 + (k % 3) * 18}px`, ['--h' as string]: (k * 47) % 360 }} />
-                ))}
+              <div className={cls}>
+                {spinning ? (
+                  <div
+                    className={`target__reel${landed.includes(i) ? ' is-still' : ''}`}
+                    style={{
+                      transform: go ? `translateY(calc(var(--reel-h) * -${column.length - 1}))` : 'translateY(0)',
+                      transition: go ? `transform ${duration}ms cubic-bezier(0.12, 0.7, 0.18, 1)` : 'none',
+                    }}
+                  >
+                    {column.map((n, j) => (
+                      <span key={j}>{n}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <span>{label(target)}</span>
+                )}
               </div>
-            )}
+              {spinning && landed.includes(i) && (
+                <div className="sparks" aria-hidden>
+                  {Array.from({ length: SPARKS }, (_, k) => (
+                    <i
+                      key={k}
+                      style={{
+                        ['--a' as string]: `${(360 / SPARKS) * k}deg`,
+                        ['--d' as string]: `${46 + (k % 3) * 18}px`,
+                        ['--h' as string]: (k * 47) % 360,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )
         })}

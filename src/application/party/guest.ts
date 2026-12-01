@@ -2,7 +2,15 @@ import type { Dart } from '../../domain'
 import { openMatch, type Match } from '../match'
 import type { MatchRepository } from '../match-repository'
 import { toMatchSetup } from '../modes'
-import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason, type RemovedFrom } from './protocol'
+import {
+  parseHostMessage,
+  toWire,
+  type GuestMessage,
+  type PartyPlayer,
+  type PartySnapshot,
+  type RejectReason,
+  type RemovedFrom,
+} from './protocol'
 import { createListeners } from './service'
 import type { GuestLink, Unsubscribe } from './transport'
 
@@ -61,7 +69,15 @@ interface Options {
   retryEvery?: number
 }
 
-const initial: GuestPartyState = { status: 'joining', matchId: null, match: null, players: [], you: null, rejection: null, removedFrom: null }
+const initial: GuestPartyState = {
+  status: 'joining',
+  matchId: null,
+  match: null,
+  players: [],
+  you: null,
+  rejection: null,
+  removedFrom: null,
+}
 
 /** Replays a snapshot's dart log through the mode modules; undefined if it cannot be replayed. */
 function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'match'> | undefined {
@@ -74,7 +90,10 @@ function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'mat
 }
 
 /** Joins the party on the other end of `link` as `name`, and follows the host's snapshots. */
-export function guestParty(first: GuestLink, { name, token, repository, now = Date.now, reconnect, retryEvery = 2_000 }: Options): GuestParty {
+export function guestParty(
+  first: GuestLink,
+  { name, token, repository, now = Date.now, reconnect, retryEvery = 2_000 }: Options,
+): GuestParty {
   let state = initial
   let link = first
   let closed = false
@@ -92,10 +111,19 @@ export function guestParty(first: GuestLink, { name, token, repository, now = Da
     } else if (saved?.id !== id || saved.darts !== match.darts.length) {
       saved = { id, darts: match.darts.length }
       const at = now()
-      repository.saveFinished({
-        id, setup: toMatchSetup(match.setup), darts: [...match.darts], startedAt: at, updatedAt: at, finishedAt: at,
-        winner, results: match.results, players: match.players,
-      }).catch(() => {})
+      repository
+        .saveFinished({
+          id,
+          setup: toMatchSetup(match.setup),
+          darts: [...match.darts],
+          startedAt: at,
+          updatedAt: at,
+          finishedAt: at,
+          winner,
+          results: match.results,
+          players: match.players,
+        })
+        .catch(() => {})
     }
   }
   const listeners = createListeners()
@@ -132,7 +160,13 @@ export function guestParty(first: GuestLink, { name, token, repository, now = Da
       } else {
         const replayed = replay(message.snapshot)
         if (!replayed) return
-        update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+        update({
+          ...replayed,
+          status: 'joined',
+          players: message.snapshot.players,
+          you: message.snapshot.you,
+          rejection: null,
+        })
         keepInHistory()
       }
     })

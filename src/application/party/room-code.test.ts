@@ -5,7 +5,10 @@ import { drawRoomCode, openRoom, readRoomCode } from './room-code'
 import { isTransportError } from './transport'
 
 /** A random source returning the given values in turn. */
-const sequence = (...values: number[]) => () => values.shift() ?? 0
+const sequence =
+  (...values: number[]) =>
+  () =>
+    values.shift() ?? 0
 
 describe('readRoomCode', () => {
   it('reads a typed code in any case, ignoring spaces and dashes', () => {
@@ -32,7 +35,9 @@ describe('openRoom', () => {
   it('draws a new code when the drawn one is taken', async () => {
     const transport = createMemoryTransport()
     await transport.host('AAAAAA')
-    const link = await openRoom(transport, { random: sequence(0, 0, 0, 0, 0, 0, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999) })
+    const link = await openRoom(transport, {
+      random: sequence(0, 0, 0, 0, 0, 0, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999, 0.9999),
+    })
     expect(link.code).toBe('999999')
   })
 

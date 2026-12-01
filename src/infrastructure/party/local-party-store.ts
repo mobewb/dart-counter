@@ -1,7 +1,18 @@
 import type { PartyStore } from '../../application/party/party-store'
 import {
-  clearHostedParty, clearJoinedParty, defaultStore, loadHostedParty, loadJoinedParty, loadPartyNames, loadPartySound, partyToken,
-  rememberPartyName, saveHostedParty, saveJoinedParty, savePartySound, type KeyValueStore,
+  clearHostedParty,
+  clearJoinedParty,
+  defaultStore,
+  loadHostedParty,
+  loadJoinedParty,
+  loadPartyNames,
+  loadPartySound,
+  partyToken,
+  rememberPartyName,
+  saveHostedParty,
+  saveJoinedParty,
+  savePartySound,
+  type KeyValueStore,
 } from '../preferences'
 
 /** ADAPTER: the phone's parties kept in localStorage, next to the other preferences. */

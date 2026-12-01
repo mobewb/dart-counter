@@ -11,15 +11,52 @@ export type NoOptions = Record<string, never>
 
 /** The types of each rule family. Every state carries a round count, since every mode can be cut short. */
 export interface Families {
-  x01: { config: x01.X01Config; state: Limited<x01.X01Match>; options: Omit<x01.X01Config, 'playerCount' | 'maxRounds'>; stats: X01Stats; record: X01Record }
-  cricket: { config: cricket.CricketConfig; state: Limited<cricket.CricketMatch>; options: NoOptions; stats: CricketStats; record: CricketRecord }
-  clock: { config: clock.ClockConfig; state: Limited<clock.ClockMatch>; options: NoOptions; stats: ClockStats; record: ClockRecord }
-  killer: { config: killer.KillerConfig; state: Limited<killer.KillerMatch>; options: { lives: number }; stats: KillerStats; record: KillerRecord }
-  three21: { config: three21.Three21Config; state: Limited<three21.Three21Match>; options: NoOptions; stats: Three21Stats; record: Three21Record }
+  x01: {
+    config: x01.X01Config
+    state: Limited<x01.X01Match>
+    options: Omit<x01.X01Config, 'playerCount' | 'maxRounds'>
+    stats: X01Stats
+    record: X01Record
+  }
+  cricket: {
+    config: cricket.CricketConfig
+    state: Limited<cricket.CricketMatch>
+    options: NoOptions
+    stats: CricketStats
+    record: CricketRecord
+  }
+  clock: {
+    config: clock.ClockConfig
+    state: Limited<clock.ClockMatch>
+    options: NoOptions
+    stats: ClockStats
+    record: ClockRecord
+  }
+  killer: {
+    config: killer.KillerConfig
+    state: Limited<killer.KillerMatch>
+    options: { lives: number }
+    stats: KillerStats
+    record: KillerRecord
+  }
+  three21: {
+    config: three21.Three21Config
+    state: Limited<three21.Three21Match>
+    options: NoOptions
+    stats: Three21Stats
+    record: Three21Record
+  }
 }
 
 /** The rule family of each game mode: Crazy Cricket is Cricket dealt differently. */
-export const FAMILY = { x01: 'x01', cricket: 'cricket', crazy: 'cricket', clock: 'clock', killer: 'killer', three21: 'three21' } as const
+export const FAMILY = {
+  x01: 'x01',
+  cricket: 'cricket',
+  crazy: 'cricket',
+  clock: 'clock',
+  killer: 'killer',
+  three21: 'three21',
+} as const
 
 export type GameModeId = keyof typeof FAMILY
 export type FamilyId = keyof Families

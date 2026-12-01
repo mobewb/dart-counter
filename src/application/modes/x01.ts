@@ -55,8 +55,18 @@ export const x01Module: ModeModule<'x01'> = {
 
   stats(log, setup) {
     const stats = setup.names.map(() => ({
-      dartsThrown: 0, points: 0, firstNinePoints: 0, firstNineDarts: 0, highestVisit: 0,
-      tons: 0, tonForties: 0, oneEighties: 0, checkoutDarts: 0, checkouts: 0, highestCheckout: 0, bestLeg: null as number | null,
+      dartsThrown: 0,
+      points: 0,
+      firstNinePoints: 0,
+      firstNineDarts: 0,
+      highestVisit: 0,
+      tons: 0,
+      tonForties: 0,
+      oneEighties: 0,
+      checkoutDarts: 0,
+      checkouts: 0,
+      highestCheckout: 0,
+      bestLeg: null as number | null,
     }))
     const visitsInLeg = setup.names.map(() => 0)
     const legDarts = Array.from({ length: setup.config.playerCount }, () => 0)
@@ -140,7 +150,18 @@ export const x01Module: ModeModule<'x01'> = {
   },
 
   history: {
-    empty: { matches: 0, dartsThrown: 0, points: 0, average: 0, highestVisit: 0, oneEighties: 0, checkouts: 0, checkoutDarts: 0, highestCheckout: 0, bestLeg: null },
+    empty: {
+      matches: 0,
+      dartsThrown: 0,
+      points: 0,
+      average: 0,
+      highestVisit: 0,
+      oneEighties: 0,
+      checkouts: 0,
+      checkoutDarts: 0,
+      highestCheckout: 0,
+      bestLeg: null,
+    },
     add(record, stats) {
       const dartsThrown = record.dartsThrown + stats.dartsThrown
       const points = record.points + stats.points

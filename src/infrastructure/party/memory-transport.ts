@@ -1,4 +1,10 @@
-import { transportError, type GuestLink, type HostLink, type PartyTransport, type PeerId } from '../../application/party/transport'
+import {
+  transportError,
+  type GuestLink,
+  type HostLink,
+  type PartyTransport,
+  type PeerId,
+} from '../../application/party/transport'
 import { listeners } from './listeners'
 
 /** Delivers later, like a network would, and as a copy, so no end shares objects with the other. */

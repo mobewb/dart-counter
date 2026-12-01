@@ -17,7 +17,9 @@ function useCricketView({ setup, sides, state: match, events, dartCount }: ViewP
   // A resumed match (darts already thrown) does not spin again.
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const [spin, setSpin] = useState<number[] | null>(() =>
-    setup.mode === 'crazy' && !reduced && dartCount === 0 ? config.targets.flatMap((n, i) => (n === 25 ? [] : [i])) : null,
+    setup.mode === 'crazy' && !reduced && dartCount === 0
+      ? config.targets.flatMap((n, i) => (n === 25 ? [] : [i]))
+      : null,
   )
   const [seenDarts, setSeenDarts] = useState(dartCount)
   if (dartCount !== seenDarts) {
@@ -40,11 +42,17 @@ function useCricketView({ setup, sides, state: match, events, dartCount }: ViewP
       <>
         <TargetsStrip targets={match.targets} dead={dead} spin={spin} onSpinEnd={endSpin} />
 
-        <section className={`cricket${spinning ? ' cricket--hidden' : ''}`} style={{ ['--cols' as string]: match.players.length }}>
+        <section
+          className={`cricket${spinning ? ' cricket--hidden' : ''}`}
+          style={{ ['--cols' as string]: match.players.length }}
+        >
           <div className="cricket__head">
             <div className="cricket__corner">{t('points')}</div>
             {match.players.map((p, i) => (
-              <div key={i} className={`cricket__player${i === match.currentPlayer && !finished ? ' is-active' : ''}${match.winner === i ? ' is-winner' : ''}`}>
+              <div
+                key={i}
+                className={`cricket__player${i === match.currentPlayer && !finished ? ' is-active' : ''}${match.winner === i ? ' is-winner' : ''}`}
+              >
                 <span className="cricket__name">{sides[i]}</span>
                 <span className="cricket__points">{p.points}</span>
               </div>
@@ -53,12 +61,19 @@ function useCricketView({ setup, sides, state: match, events, dartCount }: ViewP
           {match.targets.map((target) => {
             const dead = match.players.every((p) => cricket.isClosed(p, target))
             return (
-              <div key={target} className={`cricket__row${dead ? ' is-dead' : ''}`} title={dead ? t('closedByAll') : undefined}>
+              <div
+                key={target}
+                className={`cricket__row${dead ? ' is-dead' : ''}`}
+                title={dead ? t('closedByAll') : undefined}
+              >
                 <div className="cricket__target">{targetLabel(target)}</div>
                 {match.players.map((p, i) => {
                   const marks = cricket.marksOn(p, target)
                   return (
-                    <div key={i} className={`cricket__cell marks-${marks}${i === match.currentPlayer && !finished ? ' is-active' : ''}`}>
+                    <div
+                      key={i}
+                      className={`cricket__cell marks-${marks}${i === match.currentPlayer && !finished ? ' is-active' : ''}`}
+                    >
                       {MARK[marks]}
                     </div>
                   )
@@ -92,4 +107,9 @@ export const cricketView: ModeView<'cricket'> = {
   details: cricketDetails,
 }
 
-export const crazyCricketView: ModeView<'crazy'> = { ...cricketView, useView: useCricketView, label: 'crazy', hint: 'crazyHint' }
+export const crazyCricketView: ModeView<'crazy'> = {
+  ...cricketView,
+  useView: useCricketView,
+  label: 'crazy',
+  hint: 'crazyHint',
+}

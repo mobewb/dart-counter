@@ -74,7 +74,9 @@ describe('starter', () => {
 
   it('counts sides, not players, in team play', () => {
     const teamed = ['Ann', 'Bob', 'Cid', 'Dee']
-    expect(startMatch({ mode: 'x01', names: teamed, teams: [0, 1, 0, 1], options: rules, starter: 1 }).config.starter).toBe(1)
+    expect(
+      startMatch({ mode: 'x01', names: teamed, teams: [0, 1, 0, 1], options: rules, starter: 1 }).config.starter,
+    ).toBe(1)
     expect(() => startMatch({ mode: 'x01', names: teamed, teams: [0, 1, 0, 1], options: rules, starter: 2 })).toThrow()
   })
 })
@@ -128,16 +130,34 @@ describe('rematch', () => {
 
 describe('picking the sides before a match', () => {
   it('makes one side per player, unless in team play', () => {
-    expect(pickSides({ playerCount: 3, teamPlay: false, teams: [0, 1, 0], starter: 2 })).toEqual({ teamMode: false, sides: [[0], [1], [2]], starter: 2, canStart: true })
+    expect(pickSides({ playerCount: 3, teamPlay: false, teams: [0, 1, 0], starter: 2 })).toEqual({
+      teamMode: false,
+      sides: [[0], [1], [2]],
+      starter: 2,
+      canStart: true,
+    })
   })
 
   it('makes one side per team in team play, in team number order', () => {
-    expect(pickSides({ playerCount: 3, teamPlay: true, teams: [1, 0, 1], starter: 1 })).toEqual({ teamMode: true, sides: [[1], [0, 2]], starter: 1, canStart: true })
+    expect(pickSides({ playerCount: 3, teamPlay: true, teams: [1, 0, 1], starter: 1 })).toEqual({
+      teamMode: true,
+      sides: [[1], [0, 2]],
+      starter: 1,
+      canStart: true,
+    })
   })
 
   it('needs two teams to start in team play, and two players for team play at all', () => {
-    expect(pickSides({ playerCount: 2, teamPlay: true, teams: [0, 0], starter: 0 })).toMatchObject({ teamMode: true, sides: [[0, 1]], canStart: false })
-    expect(pickSides({ playerCount: 1, teamPlay: true, teams: [0], starter: 0 })).toMatchObject({ teamMode: false, sides: [[0]], canStart: true })
+    expect(pickSides({ playerCount: 2, teamPlay: true, teams: [0, 0], starter: 0 })).toMatchObject({
+      teamMode: true,
+      sides: [[0, 1]],
+      canStart: false,
+    })
+    expect(pickSides({ playerCount: 1, teamPlay: true, teams: [0], starter: 0 })).toMatchObject({
+      teamMode: false,
+      sides: [[0]],
+      canStart: true,
+    })
   })
 
   it('falls back to the first side when the starter drawn is no longer a side', () => {

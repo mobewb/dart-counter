@@ -15,7 +15,12 @@ import { useWakeLock } from '../wake-lock'
 import { playerStatus } from './player-status'
 
 const END_PARTY: ExitCopy = { title: 'confirmEndParty', hint: 'endPartyHint', confirm: 'endParty', done: 'endParty' }
-const LEAVE_PARTY: ExitCopy = { title: 'confirmLeaveParty', hint: 'leavePartyHint', confirm: 'leaveParty', done: 'leaveParty' }
+const LEAVE_PARTY: ExitCopy = {
+  title: 'confirmLeaveParty',
+  hint: 'leavePartyHint',
+  confirm: 'leaveParty',
+  done: 'leaveParty',
+}
 
 interface HostProps {
   party: PartyMatchHost
@@ -39,7 +44,11 @@ export function HostMatchScreen({ party, past, settings, onLobby, onExit }: Host
   const offline = players.filter((player) => player.device === 'guest' && !player.online).map((player) => player.name)
   const status = (
     <>
-      {offline.length > 0 && <p className="hint" role="status">{t('offlinePlayers').replace('{names}', offline.join(', '))}</p>}
+      {offline.length > 0 && (
+        <p className="hint" role="status">
+          {t('offlinePlayers').replace('{names}', offline.join(', '))}
+        </p>
+      )}
       <AdminPanel players={players} onRemove={party.removePlayer} onEndMatch={onLobby} />
     </>
   )
@@ -75,25 +84,31 @@ function AdminPanel({ players, onRemove, onEndMatch }: AdminPanelProps) {
   const removed = removing === null ? '' : (players[removing]?.name ?? '')
   return (
     <>
-    <details className="party-admin">
-      <summary>{t('manageParty')}</summary>
-      <ul className="lobby-players" aria-label={t('players')}>
-        {players.map((player, i) => (
-          <li key={player.name} className="lobby-player">
-            <span className="lobby-player__name">
-              <strong>{player.name}</strong>
-              <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{t(playerStatus(player))}</small>
-            </span>
-            {player.device === 'guest' && (
-              <span className="lobby-player__actions">
-                <button className="ghost" onClick={() => setRemoving(i)} aria-label={fill('remove', player.name)}>✕</button>
+      <details className="party-admin">
+        <summary>{t('manageParty')}</summary>
+        <ul className="lobby-players" aria-label={t('players')}>
+          {players.map((player, i) => (
+            <li key={player.name} className="lobby-player">
+              <span className="lobby-player__name">
+                <strong>{player.name}</strong>
+                <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>
+                  {t(playerStatus(player))}
+                </small>
               </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button className="ghost" onClick={() => setEnding(true)}>{t('endMatch')}</button>
-    </details>
+              {player.device === 'guest' && (
+                <span className="lobby-player__actions">
+                  <button className="ghost" onClick={() => setRemoving(i)} aria-label={fill('remove', player.name)}>
+                    ✕
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <button className="ghost" onClick={() => setEnding(true)}>
+          {t('endMatch')}
+        </button>
+      </details>
       <ConfirmDialog
         open={removing !== null}
         title={fill('confirmRemove', removed)}
@@ -176,11 +191,19 @@ export function GuestMatchScreen({ guest, repository, store, state, onLeave }: G
   const status = (
     <div className="party-status">
       {away ? (
-        <strong className="chip" role="status">{t('waitingForHost')}</strong>
+        <strong className="chip" role="status">
+          {t('waitingForHost')}
+        </strong>
       ) : you === null ? (
-        <p className="hint"><strong>{t('spectator')}</strong> · {t('watching')}</p>
+        <p className="hint">
+          <strong>{t('spectator')}</strong> · {t('watching')}
+        </p>
       ) : (
-        myTurn && <strong className="chip chip--your-turn" role="status">{t('yourTurn')}</strong>
+        myTurn && (
+          <strong className="chip chip--your-turn" role="status">
+            {t('yourTurn')}
+          </strong>
+        )
       )}
       <button className="ghost party-status__sound" aria-pressed={sound} onClick={toggleSound}>
         <span aria-hidden="true">{sound ? '🔊' : '🔈'}</span> {t('soundHere')}

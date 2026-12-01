@@ -7,7 +7,8 @@ export type Bindings = Readonly<Record<string, number>>
 export type Removed = Readonly<Record<string, RemovedFrom>>
 
 /** The player token of the guest's phone bound to `player`; null if none. */
-export const tokenOf = (bindings: Bindings, player: number): string | null => Object.entries(bindings).find(([, bound]) => bound === player)?.[0] ?? null
+export const tokenOf = (bindings: Bindings, player: number): string | null =>
+  Object.entries(bindings).find(([, bound]) => bound === player)?.[0] ?? null
 
 /** Whether a guest's phone plays as `player`. */
 export const isBound = (bindings: Bindings, player: number): boolean => tokenOf(bindings, player) !== null

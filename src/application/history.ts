@@ -25,14 +25,20 @@ export const isPlaceholder = (name: string) => /^(player|joueur) \d+$/i.test(nam
 type FamilyRecords = PlayerRecord['modes']
 
 /** A rule family's record, added up with one more match's stats. */
-function added<F extends FamilyId>(records: FamilyRecords, family: F, add: (record: Families[F]['record'] | undefined) => Families[F]['record']): FamilyRecords {
+function added<F extends FamilyId>(
+  records: FamilyRecords,
+  family: F,
+  add: (record: Families[F]['record'] | undefined) => Families[F]['record'],
+): FamilyRecords {
   return { ...records, [family]: add(records[family]) }
 }
 
 /** Adds one player's stats from a match to their record of the match's rule family. */
 function addStats<K extends GameModeId>(record: PlayerRecord, match: Match<K>, player: number): void {
   const { family, history } = modules[match.setup.mode]
-  record.modes = added(record.modes, family, (previous: RecordOf<K> | undefined) => history.add(previous ?? history.empty, match.stats[player]!))
+  record.modes = added(record.modes, family, (previous: RecordOf<K> | undefined) =>
+    history.add(previous ?? history.empty, match.stats[player]!),
+  )
 }
 
 /**

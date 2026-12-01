@@ -64,7 +64,7 @@ describe('Around the Clock', () => {
     })
   })
 
-    it('passes the turn after 3 darts', () => {
+  it('passes the turn after 3 darts', () => {
     const move = replayLog(newMatch(config()), applyDart, [miss, miss, miss])
     expect(move.state.currentPlayer).toBe(1)
     expect(move.events).toEqual([{ type: 'TurnEnded', player: 0 }])

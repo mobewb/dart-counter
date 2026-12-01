@@ -7,7 +7,10 @@ import type { SavedLobby } from './lobby'
  * being played and the admin's own player, if they play (the match itself
  * is the saved current match); in both, the phones the admin removed.
  */
-export type HostedParty = { code: string } & ({ phase: 'lobby' } & SavedLobby | { phase: 'match'; matchId: string; bindings: Bindings; removed: Removed; admin: string | null })
+export type HostedParty = { code: string } & (
+  | ({ phase: 'lobby' } & SavedLobby)
+  | { phase: 'match'; matchId: string; bindings: Bindings; removed: Removed; admin: string | null }
+)
 
 /** The party this phone joined as a guest, and under which name: opening it again joins it straight away. */
 export interface JoinedParty {

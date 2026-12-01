@@ -11,6 +11,10 @@ registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App repository={createIndexedDbRepository()} transport={createAppTransport()} partyStore={createLocalPartyStore()} />
+    <App
+      repository={createIndexedDbRepository()}
+      transport={createAppTransport()}
+      partyStore={createLocalPartyStore()}
+    />
   </StrictMode>,
 )

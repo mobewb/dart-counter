@@ -1,15 +1,30 @@
 import type { Page } from '@playwright/test'
 import { isPhonePortrait } from '../support/devices'
 import { matchScreen, useKeypad } from '../support/match'
-import { enter, hostLobby, hostParty, joinParty, key, partyMatch, playParty, startPartyMatch, test } from '../support/party'
+import {
+  enter,
+  hostLobby,
+  hostParty,
+  joinParty,
+  key,
+  partyMatch,
+  playParty,
+  startPartyMatch,
+  test,
+} from '../support/party'
 import { expect } from '../support/test'
 
 // Party mode is device-independent logic over several phones: the phone in portrait covers it.
 test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait only')
 
 test.describe('a live party match', () => {
-  test('in X01, each guest enters darts only on their turn, and every phone shows the same score', async ({ page, network }) => {
-    const { phones: [ann, bob] } = await playParty(page, network, ['Ann', 'Bob'])
+  test('in X01, each guest enters darts only on their turn, and every phone shows the same score', async ({
+    page,
+    network,
+  }) => {
+    const {
+      phones: [ann, bob],
+    } = await playParty(page, network, ['Ann', 'Bob'])
 
     // Max starts, on the host's phone; the guests wait.
     await expect(key(ann!, 20)).toBeDisabled()
@@ -32,9 +47,11 @@ test.describe('a live party match', () => {
     }
   })
 
-  test('in a team match, either team member\'s phone enters darts on the team\'s turn', async ({ page, network }) => {
+  test("in a team match, either team member's phone enters darts on the team's turn", async ({ page, network }) => {
     // Max & Bob against Ann & Cid, Max's team first.
-    const { phones: [ann, bob, cid] } = await playParty(page, network, ['Ann', 'Bob', 'Cid'], { teams: true })
+    const {
+      phones: [ann, bob, cid],
+    } = await playParty(page, network, ['Ann', 'Bob', 'Cid'], { teams: true })
 
     await expect(key(ann!, 20)).toBeDisabled()
     await expect(key(cid!, 20)).toBeDisabled()
@@ -54,7 +71,9 @@ test.describe('a live party match', () => {
   })
 
   test('a guest undoes their own darts within their turn, not once the turn is over', async ({ page, network }) => {
-    const { phones: [ann] } = await playParty(page, network, ['Ann'])
+    const {
+      phones: [ann],
+    } = await playParty(page, network, ['Ann'])
     await enter(page, 20, 20, 20)
     await expect(matchScreen(ann!).undo).toBeDisabled()
 
@@ -85,11 +104,15 @@ test.describe('a live party match', () => {
 
   test('the caller speaks on the host, and on a guest only once turned on there', async ({ page, network }) => {
     const said = (phone: Page) => phone.evaluate(() => (window as unknown as { said: string[] }).said.length)
-    const listen = (phone: Page) => phone.addInitScript(() => {
-      const said: string[] = []
-      ;(window as unknown as { said: string[] }).said = said
-      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: SpeechSynthesisUtterance) => said.push(u.text), cancel() {}, getVoices: () => [] } })
-    })
+    const listen = (phone: Page) =>
+      phone.addInitScript(() => {
+        const said: string[] = []
+        ;(window as unknown as { said: string[] }).said = said
+        Object.defineProperty(window, 'speechSynthesis', {
+          configurable: true,
+          value: { speak: (u: SpeechSynthesisUtterance) => said.push(u.text), cancel() {}, getVoices: () => [] },
+        })
+      })
     await listen(page)
     await page.goto('/')
     await page.getByText('Caller voice').click()
