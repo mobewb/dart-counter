@@ -74,6 +74,7 @@ export function createStubBroker(): StubBroker {
     readonly id: string
     private connections = new Set<StubConnection>()
     private destroyed = false
+    private registered = false
 
     constructor(id: string | undefined, peerOptions: PeerOptions) {
       super()
@@ -83,12 +84,15 @@ export function createStubBroker(): StubBroker {
         if (this.destroyed) return
         if (peers.has(this.id)) return this.emit('error', peerError('unavailable-id'))
         peers.set(this.id, this)
+        this.registered = true
         this.emit('open', this.id)
       })
     }
 
     connect(hostId: string): PeerConnection {
       const mine = new StubConnection(hostId, `dc_${++next}`)
+      // Like PeerJS 1.5: an offer made before the peer is open never reaches the broker.
+      if (!this.registered) return mine
       later(() => {
         const host = peers.get(hostId)
         if (host === undefined || host === 'held') return this.emit('error', peerError('peer-unavailable'))
