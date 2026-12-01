@@ -1,4 +1,4 @@
-import { x01 } from '../../domain'
+import { perThree, x01 } from '../../domain'
 import type { Call } from '../caller'
 import type { ModeModule } from './types'
 
@@ -40,8 +40,6 @@ export interface X01Record {
   highestCheckout: number
   bestLeg: number | null
 }
-
-const perThree = (total: number, darts: number) => (darts === 0 ? 0 : (total / darts) * 3)
 
 /** A score that one double can finish. */
 const finishable = (remaining: number) => remaining === 50 || (remaining >= 2 && remaining <= 40 && remaining % 2 === 0)
