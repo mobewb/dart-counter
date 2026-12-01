@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { drawStarter as drawSide, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../application/match-setup'
+import {
+  defaultTeam,
+  drawStarter as drawSide,
+  MAX_PLAYERS,
+  MAX_TEAMS,
+  nextTeam,
+  pickSides,
+  sideNames,
+} from '../application/match-setup'
 import { modules, type MatchSetup, type Sides } from '../application/modes'
 import type { Settings } from '../infrastructure/preferences'
 import { useCelebrate, useTaps } from './celebrate'
@@ -19,9 +27,6 @@ interface Props {
   /** Opens the join screen, to type a room code. */
   onJoinParty: () => void
 }
-
-/** Default team for a new player: alternate between team 1 and team 2. */
-const defaultTeam = (player: number) => player % 2
 
 /** One team number per player, from the teams of a previous setup. */
 function assignmentOf(teams: Sides | undefined, count: number): number[] {
@@ -105,7 +110,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   }
   const teamCount = Math.min(MAX_TEAMS, names.length)
   const cycleTeam = (player: number) =>
-    setTeams((prev) => prev.map((team, i) => (i === player ? (team + 1) % teamCount : team)))
+    setTeams((prev) => prev.map((team, i) => (i === player ? nextTeam(team, teamCount) : team)))
 
   // Who can throw first: one per player, or one per team. Side order matches the domain's.
   // The drawn side falls back to the first side whenever the players shrank below it;
@@ -120,7 +125,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   const enoughSides = sideCount >= modules[kind].minSides
   const canStart = twoTeams && enoughSides
   const displayName = (i: number) => names[i]!.trim() || `${t('player')} ${i + 1}`
-  const sideName = (side: number) => (sides[side] ?? []).map(displayName).join(' & ')
+  const sideName = (side: number) => sideNames({ names: names.map((_, i) => displayName(i)), teams: sides })[side] ?? ''
   useEffect(() => {
     if (starter >= sideCount) setStarter(0)
   }, [starter, sideCount])

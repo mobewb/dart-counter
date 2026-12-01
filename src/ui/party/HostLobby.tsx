@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { drawStarter, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../../application/match-setup'
+import {
+  defaultTeam,
+  drawStarter,
+  MAX_PLAYERS,
+  MAX_TEAMS,
+  nextTeam,
+  pickSides,
+  sideNames,
+} from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
 import { hostedLobby, openLobbyRoom, savedLobby } from '../../application/party/hosting'
@@ -233,7 +241,7 @@ function useSides(names: string[]) {
   const [byName, setByName] = useState<Record<string, number>>({})
   const [starter, setStarter] = useState(0)
   const teamCount = Math.min(MAX_TEAMS, names.length)
-  const teams = names.map((name, i) => Math.min(byName[name] ?? i % 2, Math.max(teamCount - 1, 0)))
+  const teams = names.map((name, i) => Math.min(byName[name] ?? defaultTeam(i), Math.max(teamCount - 1, 0)))
   const {
     teamMode,
     sides,
@@ -248,11 +256,11 @@ function useSides(names: string[]) {
     teams,
     cycle: (player: number) => {
       const name = names[player]
-      if (name !== undefined) setByName((prev) => ({ ...prev, [name]: (teams[player]! + 1) % teamCount }))
+      if (name !== undefined) setByName((prev) => ({ ...prev, [name]: nextTeam(teams[player]!, teamCount) }))
     },
     canStart,
     sideCount,
-    starterName: (sides[startingSide] ?? []).map((player) => names[player]).join(' & '),
+    starterName: sideNames({ names, teams: sides })[startingSide] ?? '',
     draw: () => setStarter(drawStarter(sideCount)),
     /** The players part of the match request, for the admin to start the match with (see useGameSettings().start). */
     request: () => ({ names, teams: teamMode ? teams : undefined, starter: startingSide }),

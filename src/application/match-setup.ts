@@ -48,6 +48,12 @@ export function pickSides({ playerCount, teamPlay, teams, starter }: SidesPick):
   return { teamMode, sides, starter: starter < sides.length ? starter : 0, canStart: !teamMode || sides.length >= 2 }
 }
 
+/** A new player's team: alternately team 1 and team 2. */
+export const defaultTeam = (player: number): number => player % 2
+
+/** The team after `team` when a player's badge is tapped, back to the first after the last. */
+export const nextTeam = (team: number, teamCount: number): number => (team + 1) % teamCount
+
 /** Draws who throws first among `sideCount` sides. */
 export const drawStarter = (sideCount: number, random: Random = Math.random): number => Math.floor(random() * sideCount)
 
