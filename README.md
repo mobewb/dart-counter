@@ -8,8 +8,9 @@ A mobile-first dart scoring web app. Pick a game, enter the players, and tap the
 - **Match history** and per-player career stats (average, 180s, checkout rate, MPR…)
 - **Achievements**, a darts caller, and a few hidden easter eggs
 - **English and French**
-- **Works offline** and can be installed on a phone's home screen
-- **No backend:** all data stays in the browser (IndexedDB and `localStorage`)
+- **Works offline** and can be installed on a phone's home screen (party mode needs internet; solo play does not)
+- **Party mode:** each player enters their own darts on their own phone, joining the admin's phone by QR code or room code
+- **No backend:** all data stays in the browser (IndexedDB and `localStorage`); a party links phones directly (WebRTC), introduced by the public PeerJS broker
 
 See [FEATURES.md](FEATURES.md) for the full rules and features of each mode.
 
@@ -35,7 +36,7 @@ Then open the URL that Vite prints.
 
 ## Tech stack
 
-React 19, TypeScript, Vite, Vitest and Playwright. The only runtime dependencies are `react` and `react-dom`.
+React 19, TypeScript, Vite, Vitest and Playwright. The runtime dependencies are `react`, `react-dom` and `peerjs` (party mode only, loaded on demand).
 
 ## Architecture
 
@@ -44,8 +45,8 @@ A lightweight domain-driven design. Dependencies point inward: `ui → applicati
 ```
 src/
 ├── domain/          Pure, deterministic game rules, one folder per game mode
-├── application/     Use cases: match, setup, persistence, history, achievements, caller
-├── infrastructure/  Browser adapters: IndexedDB, preferences, service worker
+├── application/     Use cases: match, setup, persistence, history, achievements, caller, party
+├── infrastructure/  Browser adapters: IndexedDB, preferences, service worker, party transports
 └── ui/              React screens, dartboard, keypad and one view per game mode
 ```
 
@@ -54,12 +55,13 @@ Key ideas:
 - **The dart log is the source of truth:** a match is its config plus the darts thrown, and its state is derived by replaying them. Undo replays one dart fewer.
 - **One contract per game mode:** adding a mode means implementing `GameMode`, one application mode module and one view.
 - **Teams are sides:** the rules score sides, where a side is one player or a team.
+- **Parties are host-authoritative:** the admin's phone owns the dart log; guests send intents and replay the snapshots it sends back.
 
 Further reading:
 
 - [GLOSSARY.md](GLOSSARY.md): the domain vocabulary used in code, docs and commits
 - [docs/adr/](docs/adr/): architecture decision records
-- [FEATURES.md § Technical overview](FEATURES.md#16-technical-overview): the detailed source layout
+- [FEATURES.md § Technical overview](FEATURES.md#17-technical-overview): the detailed source layout
 
 ## Contributing
 

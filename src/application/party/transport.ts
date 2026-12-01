@@ -32,9 +32,17 @@ export interface GuestLink {
   close(): void
 }
 
+export interface HostOptions {
+  reclaim?: boolean
+}
+
 export interface PartyTransport {
-  /** Opens a room under `code`. Fails with `roomTaken` if another host holds it. */
-  host(code: string): Promise<HostLink>
+  /**
+   * Opens a room under `code`. Fails with `roomTaken` if another host holds it.
+   * With `reclaim`, the code is this host's own from before a reload: the
+   * transport keeps trying for a few seconds while the dead host's hold expires.
+   */
+  host(code: string, options?: HostOptions): Promise<HostLink>
   /** Connects to the room under `code`. Fails with `unreachable` if no host answers. */
   join(code: string): Promise<GuestLink>
 }

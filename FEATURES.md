@@ -19,8 +19,9 @@ A mobile-first dart scoring web app. Pick a game, enter the players, and tap the
 13. [Languages](#13-languages)
 14. [Saved data](#14-saved-data)
 15. [Mobile and display](#15-mobile-and-display)
-16. [Technical overview](#16-technical-overview)
-17. [Build, test and deploy](#17-build-test-and-deploy)
+16. [Party mode](#16-party-mode)
+17. [Technical overview](#17-technical-overview)
+18. [Build, test and deploy](#18-build-test-and-deploy)
 
 ---
 
@@ -217,7 +218,7 @@ Confetti is hidden when the device asks for reduced motion.
 
 ## 14. Saved data
 
-Everything is stored on the device, in the browser; nothing is sent anywhere.
+Everything is stored on the device, in the browser; nothing is sent anywhere, except a party's match to the phones playing it (§16).
 
 - **Resume after a refresh** — the match in progress is saved after every dart and undo. Reloading the page, closing the tab or restarting the phone brings back the exact same match, including the current turn and Crazy Cricket's numbers.
 - **Match history** — every finished match is kept: players, game mode and rules, winner, per-player results and the full dart log. Undoing the winning dart takes the match out of the history again.
@@ -239,14 +240,30 @@ Everything is stored on the device, in the browser; nothing is sent anywhere.
 - **Works offline** — after the first visit, the app loads and plays with no network (a service worker caches it). Online, the latest version is always loaded.
 - **App icon** — a ghost in front of a dartboard, used as the browser tab icon and as the home-screen icon (iOS and Android). The app can be added to the home screen and opens full-screen.
 
-## 16. Technical overview
+## 16. Party mode
+
+Play one match across several phones: each player follows the match and enters their own darts on their own phone. Single-device play is unchanged.
+
+- **Needs internet.** A party links phones directly (WebRTC), introduced by the free PeerJS broker. Solo play stays fully offline; the party code is only downloaded when a party is hosted or joined.
+- **Host.** The admin's phone hosts the party for its whole length. It owns the config and the dart log, runs the rules and saves the match after every dart, as in solo play. Guests send intents (join, throw a dart, undo their own dart) and the host accepts or rejects each one.
+- **Room code and invite.** The host gets a 6-character room code (no 0/O, 1/I/L). Guests join by scanning a QR code, opening the shared link (`…/#/join/<CODE>`) or typing the code.
+- **Lobby.** Guests add themselves under a unique name; the admin can add players without a phone and link them to a guest later. The player list locks when the match starts; later arrivals follow it read-only as spectators.
+- **Playing.** A guest enters darts only for their own side on its turn, and undoes only their own darts in the current turn. The admin can enter darts for any player, undo any dart, remove a player, end the match, rematch through the lobby and end the party.
+- **Disconnections.** A guest reloading or losing the connection rejoins its player; while offline, the admin can enter its darts. If the host is unreachable, guests show "Waiting for host…". A reloaded host takes its room back under the same code.
+- **Connection failures.** Without a TURN relay, some networks can't connect (typically a phone on 4G joining a host on Wi-Fi). A guest that can't reach the host within about 10 seconds is asked to join the host's Wi-Fi.
+- **History.** The host and every guest phone save the finished match to their own history, so stats and achievements work on each phone. Spectators save nothing.
+- **Versions.** A guest running a different version of the app is asked to update before joining.
+
+See [ADR-007](docs/adr/007-multiplayer-host-authoritative-over-webrtc.md) for the design.
+
+## 17. Technical overview
 
 | Area | Details |
 | --- | --- |
 | Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests) |
-| Dependencies | Only `react` and `react-dom` at runtime |
+| Dependencies | `react` and `react-dom` at runtime, plus `peerjs` for party mode, loaded on demand |
 | Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
-| Backend | None — fully static front-end |
+| Backend | None — fully static front-end; party mode uses the public PeerJS broker and Google STUN server to link phones |
 
 ### Architecture
 
@@ -269,11 +286,13 @@ src/
 │   ├── match-repository.ts    MatchRepository port: current match and history
 │   ├── match-persistence.ts   saveProgress, resumeMatch, leaveMatch
 │   ├── history.ts             Player records across the match history
+│   ├── party/                 Party mode: transport port, protocol, intents, host and guest services, room codes (ADR-007)
 │   ├── winning-darts.ts       The darts that would win now, for the aim highlight
 │   ├── achievements.ts        Achievements earned per player, from the match history
 │   └── caller.ts              What a darts caller can announce, and its mood
 ├── infrastructure/          Adapters to the browser
 │   ├── indexeddb-repository.ts   MatchRepository on IndexedDB
+│   ├── party/                    Party transports: PeerJS (phones), in-memory and BroadcastChannel (tests)
 │   ├── preferences.ts            Language and last setup in localStorage
 │   └── persistent-storage.ts     Asks the browser not to evict our data
 └── ui/                      React
@@ -299,7 +318,7 @@ Design notes:
 - **Teams are sides** — the game rules score *sides*; a side is one player or a team. Who throws within a team is derived from the dart log, so undo, resume and history work unchanged ([ADR-005](docs/adr/005-teams-are-sides.md)).
 - **Tests** — unit tests for each game mode, a contract suite run against every mode, and use-case tests; browser tests (`e2e/`) check the layouts on a matrix of phones and tablets in both orientations.
 
-## 17. Build, test and deploy
+## 18. Build, test and deploy
 
 | Command | Purpose |
 | --- | --- |

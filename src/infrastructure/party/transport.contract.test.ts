@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isTransportError, type GuestLink, type HostLink, type PartyTransport } from '../../application/party/transport'
 import { createBroadcastChannelTransport } from './broadcast-channel-transport'
 import { createMemoryTransport } from './memory-transport'
+import { createPeerJsTransport } from './peerjs-transport'
+import { createStubBroker } from './stub-peerjs'
 
 /** A network: every device made from it can reach the others, and no one else. */
 type Network = () => PartyTransport
@@ -14,6 +16,10 @@ const adapters: [string, () => Network][] = [
   ['BroadcastChannel', () => {
     const namespace = `test-${crypto.randomUUID()}`
     return () => createBroadcastChannelTransport({ namespace, timeout: 50 })
+  }],
+  ['PeerJS (stubbed)', () => {
+    const broker = createStubBroker()
+    return () => createPeerJsTransport({ loadPeer: broker.load, timeout: 100 })
   }],
 ]
 

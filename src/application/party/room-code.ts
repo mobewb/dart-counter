@@ -1,0 +1,33 @@
+import { isTransportError, type HostLink, type PartyTransport } from './transport'
+
+/** Letters and digits that can't be misread: no 0/O, 1/I/L. */
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const LENGTH = 6
+/** How many codes a host draws before giving up; a clash is already rare. */
+const ATTEMPTS = 5
+
+/** Draws a room code: 6 characters from an unambiguous alphabet. */
+export function drawRoomCode(random: () => number = Math.random): string {
+  return Array.from({ length: LENGTH }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('')
+}
+
+interface OpenRoom {
+  /** The code this host held before a reload, to take back rather than draw a new one. */
+  reclaim?: string
+  random?: () => number
+}
+
+/**
+ * Opens a room for a host: under a freshly drawn code, drawing again while
+ * the code is taken, or under the code it held before a reload.
+ */
+export async function openRoom(transport: PartyTransport, { reclaim, random = Math.random }: OpenRoom = {}): Promise<HostLink> {
+  if (reclaim !== undefined) return transport.host(reclaim, { reclaim: true })
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await transport.host(drawRoomCode(random))
+    } catch (error) {
+      if (!isTransportError(error, 'roomTaken') || attempt === ATTEMPTS) throw error
+    }
+  }
+}
