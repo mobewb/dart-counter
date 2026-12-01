@@ -46,6 +46,7 @@ test.describe('the admin\'s controls', () => {
     await adminPanel(page).remove('Ann')
 
     await expect(ann!.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
+    await expect(ann!.getByText('The admin enters your darts from now on.')).toBeVisible()
     await expect(adminPanel(page).player('Ann')).toContainText('No phone')
     // Ann stays in the match: Max, then Ann's turn, on the host's phone.
     await enter(page, 20, 20, 20)
@@ -110,6 +111,8 @@ test.describe('the admin\'s lobby', () => {
     await joinParty(ann, code, 'Ann')
     await hostLobby(page).player('Ann').getByRole('button', { name: 'Remove Ann' }).click()
     await expect(ann.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
+    await expect(ann.getByText('The admin took you off the players before the match.')).toBeVisible()
+    await expect(ann.getByText(/enters your darts/)).toHaveCount(0)
     await expect(hostLobby(page).players).toHaveText([/Max/])
   })
 

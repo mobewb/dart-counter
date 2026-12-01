@@ -161,7 +161,9 @@ function Lobby({ state, name, onName, onJoin, onLeave }: Omit<FollowingProps, 'r
     )
   }
   if (state.status === 'removed' || state.status === 'ended') {
-    const [title, hint] = state.status === 'removed' ? (['removed', 'removedHint'] as const) : (['partyEnded', 'partyEndedHint'] as const)
+    // Removed mid-match, the player stays in it and the admin enters their darts; from the lobby, they are off the players.
+    const removedHint = state.match === null ? 'removedFromLobbyHint' : 'removedHint'
+    const [title, hint] = state.status === 'removed' ? (['removed', removedHint] as const) : (['partyEnded', 'partyEndedHint'] as const)
     return (
       <section className="card" role="alert">
         <h2>{t(title)}</h2>
