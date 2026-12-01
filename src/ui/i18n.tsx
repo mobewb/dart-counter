@@ -467,10 +467,17 @@ const dict = {
 export type Lang = keyof typeof dict
 export type Key = keyof (typeof dict)['en']
 
+/** Values for a phrase's placeholders, such as `{name}`. */
+export type Vars = Record<string, string | number>
+
+/** The locale of each language, for dates and the caller's voice. */
+export const LOCALE: Record<Lang, string> = { en: 'en-GB', fr: 'fr-FR' }
+
 interface I18n {
   lang: Lang
   setLang: (lang: Lang) => void
-  t: (key: Key) => string
+  /** The phrase for `key`, its `{placeholders}` filled from `vars`. */
+  t: (key: Key, vars?: Vars) => string
 }
 
 const I18nContext = createContext<I18n | null>(null)
@@ -487,7 +494,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
-  const t = (key: Key) => dict[lang][key]
+  const t = (key: Key, vars?: Vars) =>
+    vars ? dict[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? '')) : dict[lang][key]
   return <I18nContext.Provider value={{ lang, setLang, t }}>{children}</I18nContext.Provider>
 }
 

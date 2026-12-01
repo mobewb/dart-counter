@@ -174,7 +174,7 @@ function OpenLobby({
             </button>
           </div>
           <p className="hint" aria-live="polite">
-            {t('startsFirst').replace('{name}', sides.starterName)}
+            {t('startsFirst', { name: sides.starterName })}
           </p>
         </section>
       )}
@@ -297,8 +297,6 @@ function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: Pl
     setNewTaken(!ok && newPlayer.trim() !== '')
     if (ok) setNewPlayer('')
   }
-  const fill = (template: string, who: string) => template.replace('{name}', who)
-
   return (
     <section className="card">
       <h2>{t('players')}</h2>
@@ -333,7 +331,6 @@ function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: Pl
             onRemove={() => lobby.removePlayer(i)}
             onLink={(to) => lobby.linkGuest(i, names.indexOf(to))}
             onTeam={() => cycle(i)}
-            label={fill}
           />
         ))}
       </ul>
@@ -379,10 +376,9 @@ interface RowProps {
   onRemove: () => void
   onLink: (to: string) => void
   onTeam: () => void
-  label: (template: string, name: string) => string
 }
 
-function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink, onTeam, label }: RowProps) {
+function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink, onTeam }: RowProps) {
   const { t } = useI18n()
   return (
     <li className="lobby-player">
@@ -401,7 +397,7 @@ function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink,
       )}
       {player.device === 'guest' && free.length > 0 && (
         <select
-          aria-label={label(t('linkTo'), player.name)}
+          aria-label={t('linkTo', { name: player.name })}
           value=""
           onChange={(e) => e.target.value && onLink(e.target.value)}
         >
@@ -418,7 +414,7 @@ function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink,
           className="ghost"
           onClick={() => onMove(index - 1)}
           disabled={index === 0}
-          aria-label={label(t('moveUp'), player.name)}
+          aria-label={t('moveUp', { name: player.name })}
         >
           ↑
         </button>
@@ -426,12 +422,12 @@ function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink,
           className="ghost"
           onClick={() => onMove(index + 1)}
           disabled={index === count - 1}
-          aria-label={label(t('moveDown'), player.name)}
+          aria-label={t('moveDown', { name: player.name })}
         >
           ↓
         </button>
         {player.device !== 'host' && (
-          <button className="ghost" onClick={onRemove} aria-label={label(t('remove'), player.name)}>
+          <button className="ghost" onClick={onRemove} aria-label={t('remove', { name: player.name })}>
             ✕
           </button>
         )}

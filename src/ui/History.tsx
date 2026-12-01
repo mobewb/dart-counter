@@ -12,7 +12,7 @@ import type { FamilyId } from '../application/modes'
 import { achievementCopy, EGGS, eggCopy } from './achievement-copy'
 import { useCelebrate } from './celebrate'
 import { ConfirmDialog } from './ConfirmDialog'
-import { useI18n, type Key } from './i18n'
+import { LOCALE, useI18n, type Key } from './i18n'
 import { recordChips, registry } from './registry'
 import { SegControl } from './SegControl'
 
@@ -80,7 +80,7 @@ function Badge({
 function AchievementsCard({ player }: { player: PlayerAchievements }) {
   const { t, lang } = useI18n()
   const date = (at: number | undefined) =>
-    at ? new Date(at).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium' }) : undefined
+    at ? new Date(at).toLocaleDateString(LOCALE[lang], { dateStyle: 'medium' }) : undefined
   // Secrets show only once earned.
   const shown = ACHIEVEMENTS.filter((a) => !a.secret || player.unlocked.has(a.id))
   const hidden = ACHIEVEMENTS.length - shown.length
@@ -187,7 +187,7 @@ function MatchCard({ match, onDelete }: { match: FinishedMatch; onDelete: () => 
   const { t, lang } = useI18n()
   const view = registry[match.setup.mode]
   const sides = sideNames(match.setup)
-  const when = new Date(match.finishedAt).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+  const when = new Date(match.finishedAt).toLocaleString(LOCALE[lang], {
     dateStyle: 'medium',
     timeStyle: 'short',
   })

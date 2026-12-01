@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../../i18n'
+import { targetLabel } from '../../dartLabel'
 
 interface Props {
   targets: number[]
@@ -15,13 +16,11 @@ const STAGGER_MS = 380
 const FILLER = 22
 const SPARKS = 14
 
-const label = (target: number) => (target === 25 ? 'B' : String(target))
-
 /** Random numbers that scroll past before landing on `target`. */
 function reelColumn(target: number): string[] {
   const column: string[] = []
   for (let i = 0; i < FILLER; i++) column.push(String(1 + Math.floor(Math.random() * 20)))
-  column.push(label(target))
+  column.push(targetLabel(target))
   return column
 }
 
@@ -82,7 +81,7 @@ export function TargetsStrip({ targets, dead, spin, onSpinEnd }: Props) {
                     ))}
                   </div>
                 ) : (
-                  <span>{label(target)}</span>
+                  <span>{targetLabel(target)}</span>
                 )}
               </div>
               {spinning && landed.includes(i) && (

@@ -55,7 +55,7 @@ function useThree21View({ sides, state: match, events }: ViewProps<'three21'>) {
         {knocked.length > 0 && (
           <div className="bust" role="status">
             <strong>{t('knockedBack')}</strong>{' '}
-            {t('knockedBackHint').replace('{name}', knocked.map((i) => sides[i]).join(', '))}
+            {t('knockedBackHint', { name: knocked.map((i) => sides[i]).join(', ') })}
           </div>
         )}
       </>

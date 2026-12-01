@@ -2,11 +2,11 @@ import { useCallback, useMemo, useState } from 'react'
 import type { CricketRecord, CricketStats } from '../../../application/modes'
 import { cricket } from '../../../domain'
 import { useI18n, type Key } from '../../i18n'
+import { targetLabel } from '../../dartLabel'
 import type { ModeView, ViewProps } from '../types'
 import { TargetsStrip } from './TargetsStrip'
 
 const MARK = ['', '／', '✕', '⊗']
-const targetLabel = (target: number) => (target === 25 ? 'B' : String(target))
 
 function useCricketView({ setup, sides, state: match, events, dartCount }: ViewProps<'cricket' | 'crazy'>) {
   const { t } = useI18n()
@@ -59,12 +59,12 @@ function useCricketView({ setup, sides, state: match, events, dartCount }: ViewP
             ))}
           </div>
           {match.targets.map((target) => {
-            const dead = match.players.every((p) => cricket.isClosed(p, target))
+            const closed = dead.has(target)
             return (
               <div
                 key={target}
-                className={`cricket__row${dead ? ' is-dead' : ''}`}
-                title={dead ? t('closedByAll') : undefined}
+                className={`cricket__row${closed ? ' is-dead' : ''}`}
+                title={closed ? t('closedByAll') : undefined}
               >
                 <div className="cricket__target">{targetLabel(target)}</div>
                 {match.players.map((p, i) => {

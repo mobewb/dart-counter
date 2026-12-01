@@ -46,7 +46,7 @@ export function HostMatchScreen({ party, past, settings, onLobby, onExit }: Host
     <>
       {offline.length > 0 && (
         <p className="hint" role="status">
-          {t('offlinePlayers').replace('{names}', offline.join(', '))}
+          {t('offlinePlayers', { names: offline.join(', ') })}
         </p>
       )}
       <AdminPanel players={players} onRemove={party.removePlayer} onEndMatch={onLobby} />
@@ -80,7 +80,6 @@ function AdminPanel({ players, onRemove, onEndMatch }: AdminPanelProps) {
   const { t } = useI18n()
   const [removing, setRemoving] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
-  const fill = (key: Parameters<typeof t>[0], name: string) => t(key).replace('{name}', name)
   const removed = removing === null ? '' : (players[removing]?.name ?? '')
   return (
     <>
@@ -97,7 +96,11 @@ function AdminPanel({ players, onRemove, onEndMatch }: AdminPanelProps) {
               </span>
               {player.device === 'guest' && (
                 <span className="lobby-player__actions">
-                  <button className="ghost" onClick={() => setRemoving(i)} aria-label={fill('remove', player.name)}>
+                  <button
+                    className="ghost"
+                    onClick={() => setRemoving(i)}
+                    aria-label={t('remove', { name: player.name })}
+                  >
                     ✕
                   </button>
                 </span>
@@ -111,14 +114,14 @@ function AdminPanel({ players, onRemove, onEndMatch }: AdminPanelProps) {
       </details>
       <ConfirmDialog
         open={removing !== null}
-        title={fill('confirmRemove', removed)}
-        confirmLabel={fill('remove', removed)}
+        title={t('confirmRemove', { name: removed })}
+        confirmLabel={t('remove', { name: removed })}
         cancelLabel={t('cancel')}
         danger
         onConfirm={() => (removing !== null && onRemove(removing), setRemoving(null))}
         onCancel={() => setRemoving(null)}
       >
-        {fill('removeHint', removed)}
+        {t('removeHint', { name: removed })}
       </ConfirmDialog>
       <ConfirmDialog
         open={ending}

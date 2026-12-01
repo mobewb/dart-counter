@@ -222,7 +222,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
               </button>
             </div>
             <p className="hint" aria-live="polite">
-              {t('startsFirst').replace('{name}', sideName(startingSide))}
+              {t('startsFirst', { name: sideName(startingSide) })}
             </p>
           </section>
         )}

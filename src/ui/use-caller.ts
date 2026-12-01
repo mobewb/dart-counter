@@ -2,11 +2,9 @@ import { useEffect, useRef } from 'react'
 import { mood, type Call, type Mood } from '../application/caller'
 import type { Match } from '../application/match'
 import type { Settings } from '../infrastructure/preferences'
-import { useI18n, type Key, type Lang } from './i18n'
+import { LOCALE, useI18n, type Key, type Lang, type Vars } from './i18n'
 
-function phrase(call: Call, t: (key: Key) => string): string {
-  const fill = (key: Key, values: Record<string, string | number>) =>
-    t(key).replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
+function phrase(call: Call, t: (key: Key, vars?: Vars) => string): string {
   switch (call.type) {
     case 'visit':
       return call.score === 180 ? t('say180') : call.score >= 100 ? `${call.score}!` : String(call.score)
@@ -17,21 +15,21 @@ function phrase(call: Call, t: (key: Key) => string): string {
     case 'gameShot':
       return t('sayGameShot')
     case 'matchShot':
-      return fill('sayMatchShot', { name: call.winner })
+      return t('sayMatchShot', { name: call.winner })
     case 'winner':
-      return fill('sayWinner', { name: call.winner })
+      return t('sayWinner', { name: call.winner })
     case 'require':
-      return fill('sayRequire', { name: call.player, n: call.remaining })
+      return t('sayRequire', { name: call.player, n: call.remaining })
     case 'next':
-      return fill('sayNext', { name: call.player })
+      return t('sayNext', { name: call.player })
     case 'drawn':
-      return fill('sayDrawn', { name: call.player, n: call.number })
+      return t('sayDrawn', { name: call.player, n: call.number })
     case 'killer':
-      return fill('sayKiller', { name: call.player })
+      return t('sayKiller', { name: call.player })
     case 'out':
-      return fill('sayOut', { name: call.player })
+      return t('sayOut', { name: call.player })
     case 'roundLimit':
-      return fill('sayRoundLimit', { name: call.player })
+      return t('sayRoundLimit', { name: call.player })
     case 'suddenDeath':
       return t('saySuddenDeath')
   }
@@ -51,7 +49,7 @@ const delivery: Record<Mood, Pick<SpeechSynthesisUtterance, 'pitch' | 'rate' | '
 function speak(lines: { text: string; mood: Mood }[], lang: Lang) {
   const synth = globalThis.speechSynthesis
   if (!synth || lines.length === 0) return
-  const tag = lang === 'fr' ? 'fr-FR' : 'en-GB'
+  const tag = LOCALE[lang]
   const voice = synth.getVoices().find((v) => v.name.startsWith(voiceNames[lang]) && v.lang.startsWith(lang))
   synth.cancel()
   for (const line of lines) {
