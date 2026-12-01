@@ -51,6 +51,19 @@ describe('the host lobby', () => {
     expect(impostor.getState()).toMatchObject({ status: 'joined', you: 2 })
   })
 
+  it('turns a guest away once the party has 8 players, the most a match takes', async () => {
+    const { host, join, names } = await lobby()
+    ;['Bea', 'Cid', 'Dan', 'Eve', 'Fay', 'Gus'].forEach((name) => host.addPlayer(name))
+    await join('Ann')
+    const late = await join('Zoe')
+    expect(late.getState()).toMatchObject({ status: 'joining', rejection: 'partyFull' })
+    expect(names()).toHaveLength(8)
+    expect(host.addPlayer('Hal')).toBe(false)
+    // A player's own phone, and a guest named after a player with no device, still get in.
+    expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 7 })
+    expect((await join('Bea')).getState()).toMatchObject({ status: 'joined', you: 1 })
+  })
+
   it('lets the admin add players with no device', async () => {
     const { host, names } = await lobby()
     expect(host.addPlayer('Cid')).toBe(true)
@@ -84,7 +97,7 @@ describe('the host lobby', () => {
     expect(host.getState().bindings).toEqual({ 'token-Cidou': 1 })
   })
 
-  it('lets the admin remove a player, dropping their phone', async () => {
+  it('lets the admin remove a player: their phone is told it was removed, and dropped', async () => {
     const { host, join, names } = await lobby()
     host.addPlayer('Cid')
     const ann = await join('Ann')
@@ -93,7 +106,7 @@ describe('the host lobby', () => {
     host.removePlayer(1)
     await settle()
     expect(names()).toEqual(['Max', 'Bob'])
-    expect(ann.getState().status).toBe('disconnected')
+    expect(ann.getState().status).toBe('removed')
     expect(bob.getState()).toMatchObject({ you: 1 })
     expect(host.getState().bindings).toEqual({ 'token-Bob': 1 })
   })
@@ -130,6 +143,14 @@ describe('the host lobby', () => {
     expect(host.getState().players).toHaveLength(2)
   })
 
+  it('tells every guest when the admin ends the party from the lobby', async () => {
+    const { host, join } = await lobby()
+    const ann = await join('Ann')
+    host.close()
+    await settle()
+    expect(ann.getState().status).toBe('ended')
+  })
+
   it('stops answering once released, e.g. when the match starts', async () => {
     const { host, join, names } = await lobby()
     host.release()
@@ -142,12 +163,14 @@ describe('the host lobby', () => {
 describe('the host lobby after the host reloads', () => {
   it('comes back with the same players, and a guest gets their player back with their token', async () => {
     const transport = createMemoryTransport()
-    const before = hostLobby(await transport.host(CODE), { admin: 'Max' })
+    const gone = await transport.host(CODE)
+    const before = hostLobby(gone, { admin: 'Max' })
     const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
     await settle()
     before.addPlayer('Cid')
     const saved = before.getState()
-    before.close()
+    // The host's page goes: its connections drop, with no word to the guests.
+    gone.close()
     await settle()
 
     const after = hostLobby(await transport.host(CODE, { reclaim: true }), { admin: 'Someone else', restore: saved })

@@ -1,5 +1,7 @@
 import type { Dart } from '../../domain'
 import { openMatch, type Match } from '../match'
+import type { MatchRepository } from '../match-repository'
+import { toMatchSetup } from '../modes'
 import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
 import type { GuestLink, Unsubscribe } from './transport'
 
@@ -8,9 +10,11 @@ import type { GuestLink, Unsubscribe } from './transport'
  * - joined: following the party;
  * - outdated: the host runs another protocol version; the app must reload;
  * - waitingForHost: the host went away (a reload, a dropped connection); the guest keeps trying to get back;
- * - disconnected: the host ended the party, dropped the guest, or is unreachable.
+ * - removed: the admin removed this phone from the party;
+ * - ended: the admin ended the party;
+ * - disconnected: the host dropped the guest, or is unreachable.
  */
-export type GuestStatus = 'joining' | 'joined' | 'waitingForHost' | 'outdated' | 'disconnected'
+export type GuestStatus = 'joining' | 'joined' | 'waitingForHost' | 'outdated' | 'removed' | 'ended' | 'disconnected'
 
 export interface GuestPartyState {
   status: GuestStatus
@@ -41,6 +45,9 @@ interface Options {
   name: string
   /** This device's player token: joining again with it gives back the same player. */
   token: string
+  /** This phone's history: a player's phone keeps the finished match, as the host does; a spectator's keeps nothing. */
+  repository?: MatchRepository
+  now?: () => number
   /**
    * Connects to the host again. With it, a guest whose host goes away waits
    * for it and joins again on its own once it is back; without it, the guest
@@ -64,18 +71,39 @@ function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'mat
 }
 
 /** Joins the party on the other end of `link` as `name`, and follows the host's snapshots. */
-export function guestParty(first: GuestLink, { name, token, reconnect, retryEvery = 2_000 }: Options): GuestParty {
+export function guestParty(first: GuestLink, { name, token, repository, now = Date.now, reconnect, retryEvery = 2_000 }: Options): GuestParty {
   let state = initial
   let link = first
   let closed = false
   let retry: ReturnType<typeof setTimeout> | undefined
-  let joinedAs = name
+  /** The match last put in this phone's history, by id and log length: a repeated final snapshot changes nothing. */
+  let saved: { id: string; darts: number } | null = null
+  // Saved under the host's match id, so the history keeps one entry per match.
+  const keepInHistory = () => {
+    const { matchId: id, match, you } = state
+    if (!repository || !id || !match || you === null) return
+    const { winner } = match.state
+    if (winner === null) {
+      if (saved?.id === id) repository.removeFinished(id).catch(() => {})
+      saved = null
+    } else if (saved?.id !== id || saved.darts !== match.darts.length) {
+      saved = { id, darts: match.darts.length }
+      const at = now()
+      repository.saveFinished({
+        id, setup: toMatchSetup(match.setup), darts: [...match.darts], startedAt: at, updatedAt: at, finishedAt: at,
+        winner, results: match.results, players: match.players,
+      }).catch(() => {})
+    }
+  }
   const subscribers = new Set<() => void>()
   const update = (patch: Partial<GuestPartyState>) => {
     state = { ...state, ...patch }
     subscribers.forEach((listener) => listener())
   }
   const send = (message: GuestMessage) => link.send(toWire(message))
+
+  /** The name this phone last asked to join as. */
+  let joinedAs = name
   const join = (as: string) => {
     joinedAs = as
     send({ type: 'join', name: as, token })
@@ -91,14 +119,23 @@ export function guestParty(first: GuestLink, { name, token, reconnect, retryEver
       }
       const { message } = parsed
       if (message.type === 'versionMismatch') update({ status: 'outdated' })
+      else if (message.type === 'removed') update({ status: 'removed' })
+      else if (message.type === 'partyEnded') update({ status: 'ended' })
       else if (message.type === 'rejected') update({ rejection: message.reason })
-      else {
+      else if (message.snapshot.match === null && message.snapshot.you === null && state.match !== null) {
+        // Back in the lobby for a rematch, from watching: the spectator asks to play this time.
+        update({ status: 'joining', matchId: null, match: null, rejection: null })
+        join(joinedAs)
+      } else {
         const replayed = replay(message.snapshot)
-        if (replayed) update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+        if (!replayed) return
+        update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+        keepInHistory()
       }
     })
     next.onDisconnect(() => {
-      if (closed || next !== link) return
+      // Once removed or ended, the drop that follows is no news.
+      if (closed || next !== link || state.status === 'removed' || state.status === 'ended') return
       const away = state.status === 'joined' || state.status === 'joining' || state.status === 'waitingForHost'
       if (!reconnect || !away) return update({ status: 'disconnected' })
       update({ status: 'waitingForHost' })

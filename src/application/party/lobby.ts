@@ -46,7 +46,7 @@ export interface HostLobby {
 export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings'>
 
 /** The lobby's seats as they were before a reload; the guests' phones join again with their tokens. */
-function seatsOf({ players, bindings }: SavedLobby): Seat[] {
+function savedSeats({ players, bindings }: SavedLobby): Seat[] {
   const tokenOf = (player: number) => Object.entries(bindings).find(([, bound]) => bound === player)?.[0] ?? null
   return players.map(({ name, device }, player) => ({ name, holder: device === 'host' ? HOST : device === 'guest' ? tokenOf(player) : null }))
 }
@@ -66,17 +66,46 @@ interface Seat {
 
 const HOST = 'host'
 
+/** The most players a match takes, as on single-device setup. */
+export const MAX_PLAYERS = 8
+
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+
+/** The party a lobby opens again with, after a match (see HostParty.toLobby). */
+export interface Roster extends Handover {
+  /** The match's players, in order. */
+  names: readonly string[]
+  /** Which player each guest's phone played as. */
+  bindings: Bindings
+}
+
+interface LobbyOptions {
+  /** The admin's name if they play, else null. */
+  admin: string | null
+  /** The party of the match just played: its players and guests' phones are kept. */
+  roster?: Omit<Roster, 'link'>
+  /** The lobby the host had before a reload; the guests' phones join again with their tokens. */
+  restore?: SavedLobby
+}
+
+/** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
+function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests'>, admin: string | null): Seat[] {
+  const holders = Object.entries(bindings)
+  return names.map((name, player) => ({
+    name,
+    holder: holders.find(([, bound]) => bound === player)?.[0] ?? (admin !== null && sameName(name, admin) ? HOST : null),
+  }))
+}
 
 /**
  * Runs the lobby of a party over `link`: guests join by name (unique in the
  * party), and every phone gets the player list after each change. With
  * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin, restore }: { admin: string | null; restore?: SavedLobby }): HostLobby {
-  let seats: Seat[] = restore ? seatsOf(restore) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
+export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptions): HostLobby {
+  let seats: Seat[] = restore ? savedSeats(restore) : roster ? seatsOf(roster, admin) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
-  const peers = new Map<PeerId, string>()
+  const peers = new Map<PeerId, string>(roster?.guests)
   const subscribers = new Set<() => void>()
   let released = false
 
@@ -109,6 +138,7 @@ export function hostLobby(link: HostLink, { admin, restore }: { admin: string | 
     if (!seats.some((seat) => seat.holder === token)) {
       const same = seats.findIndex((seat) => sameName(seat.name, name))
       if (same >= 0 && seats[same]!.holder !== null) return 'nameTaken'
+      if (same < 0 && seats.length >= MAX_PLAYERS) return 'partyFull'
       if (same >= 0) seats = seats.map((seat, i) => (i === same ? { ...seat, holder: token } : seat))
       else seats = [...seats, { name: name.trim(), holder: token }]
     }
@@ -133,10 +163,14 @@ export function hostLobby(link: HostLink, { admin, restore }: { admin: string | 
     }),
   ]
 
+  // Opened again after a match: the phones still connected get the lobby straight away.
+  if (peers.size > 0) changed()
+
   const dropHolder = (holder: string | null) => {
     peers.forEach((token, peer) => {
       if (token !== holder) return
       peers.delete(peer)
+      reply(peer, { type: 'removed' })
       link.disconnect(peer)
     })
   }
@@ -148,7 +182,7 @@ export function hostLobby(link: HostLink, { admin, restore }: { admin: string | 
       return () => void subscribers.delete(listener)
     },
     addPlayer(name) {
-      if (name.trim() === '' || taken(name)) return false
+      if (name.trim() === '' || taken(name) || seats.length >= MAX_PLAYERS) return false
       seats = [...seats, { name: name.trim(), holder: null }]
       changed()
       return true
@@ -193,6 +227,7 @@ export function hostLobby(link: HostLink, { admin, restore }: { admin: string | 
     close() {
       if (released) return
       unsubscribe.forEach((stop) => stop())
+      peers.forEach((_, peer) => reply(peer, { type: 'partyEnded' }))
       link.close()
     },
   }

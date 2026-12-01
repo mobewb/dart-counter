@@ -4,6 +4,7 @@ import type { CurrentMatch, MatchRepository } from '../match-repository'
 import { saveProgress } from '../match-persistence'
 import { toMatchSetup } from '../modes'
 import type { Bindings } from './bindings'
+import type { Handover } from './lobby'
 import { mayThrow, mayUndo } from './intents'
 import { PROTOCOL_VERSION, parseGuestMessage, toWire, type GuestMessage, type HostMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
@@ -24,6 +25,18 @@ export interface HostParty {
   throwDart(dart: Dart): void
   /** The admin takes back the last dart, across turns too. */
   undo(): void
+  /**
+   * The admin removes a player's phone: the player stays in the match (the
+   * sides are locked), their phone is told and dropped, and the admin enters
+   * their darts from then on.
+   */
+  removePlayer(player: number): void
+  /**
+   * Ends the match for the party to go back to the lobby (a rematch, or the
+   * admin ending the match): stops answering on the link and hands it over,
+   * open, with the guests' phones joined, spectators among them.
+   */
+  toLobby(): Handover
   /** Ends the party: every guest is disconnected and the room code freed. */
   close(): void
 }
@@ -43,10 +56,13 @@ interface Options {
  * Hosts a party over `link`: owns the match, validates the guests' intents,
  * saves each change, and sends every guest a full snapshot after each one.
  */
-export function hostParty(link: HostLink, { repository, current, bindings = {}, guests = new Map(), now = Date.now }: Options): HostParty {
+export function hostParty(link: HostLink, { repository, current, bindings: bound = {}, guests = new Map(), now = Date.now }: Options): HostParty {
+  let bindings = bound
   let match: Match = openMatch(current.setup, current.darts)
   /** Guests that have joined, and the player each plays as (null for a spectator). */
   const joined = new Map<PeerId, number | null>([...guests].map(([peer, token]) => [peer, bindings[token] ?? null]))
+  /** The player token each joined guest's phone joined with, to hand back to the lobby. */
+  const tokens = new Map(guests)
   const subscribers = new Set<() => void>()
   let saving = Promise.resolve()
 
@@ -78,6 +94,7 @@ export function hostParty(link: HostLink, { repository, current, bindings = {}, 
     if (message.type === 'join') {
       // The players are locked once the match starts: a phone the lobby did not bind watches.
       joined.set(peer, bindings[message.token] ?? null)
+      tokens.set(peer, message.token)
       changed()
       return undefined
     }
@@ -97,7 +114,7 @@ export function hostParty(link: HostLink, { repository, current, bindings = {}, 
     return undefined
   }
 
-  link.onMessage((peer, raw) => {
+  const unsubscribe = [link.onMessage((peer, raw) => {
     const parsed = parseGuestMessage(raw)
     if (!parsed.ok) {
       if (parsed.error === 'versionMismatch') reply(peer, { type: 'versionMismatch', version: PROTOCOL_VERSION })
@@ -105,11 +122,10 @@ export function hostParty(link: HostLink, { repository, current, bindings = {}, 
     }
     const reason = intent(peer, parsed.message)
     if (reason) reply(peer, { type: 'rejected', reason })
-  })
-
-  link.onDisconnect((peer) => {
+  }), link.onDisconnect((peer) => {
+    tokens.delete(peer)
     if (joined.delete(peer)) changed()
-  })
+  })]
 
   // The guests handed over by the lobby get the match straight away.
   if (joined.size > 0) changed()
@@ -122,6 +138,24 @@ export function hostParty(link: HostLink, { repository, current, bindings = {}, 
     },
     throwDart: (dart) => play(addDart(match, dart)),
     undo: () => play(undoDart(match)),
-    close: () => link.close(),
+    removePlayer(player) {
+      bindings = Object.fromEntries(Object.entries(bindings).filter(([, bound]) => bound !== player))
+      joined.forEach((you, peer) => {
+        if (you !== player) return
+        joined.delete(peer)
+        tokens.delete(peer)
+        reply(peer, { type: 'removed' })
+        link.disconnect(peer)
+      })
+      changed()
+    },
+    toLobby() {
+      unsubscribe.forEach((stop) => stop())
+      return { link, guests: new Map([...tokens].filter(([peer]) => joined.has(peer))) }
+    },
+    close() {
+      joined.forEach((_, peer) => reply(peer, { type: 'partyEnded' }))
+      link.close()
+    },
   }
 }

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { isPhonePortrait } from '../support/devices'
 import { matchScreen, useKeypad } from '../support/match'
-import { hostLobby, hostParty, joinParty, partyMatch, startPartyMatch, test } from '../support/party'
+import { adminPanel, enter, hostLobby, hostParty, joinParty, key, partyMatch, playParty, startPartyMatch, test } from '../support/party'
 import { expect } from '../support/test'
 
 // Party mode is device-independent logic over several phones: the phone in portrait covers it.
@@ -9,22 +9,8 @@ test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait on
 
 /** Max hosts an X01 501 match against Ann, who joins from her own phone. */
 async function maxAgainstAnn(page: Page, network: { phone(): Promise<Page> }) {
-  const code = await hostParty(page, 'Max')
-  const ann = await network.phone()
-  await joinParty(ann, code, 'Ann')
-  await expect(hostLobby(page).player('Ann')).toBeVisible()
-  await startPartyMatch(page)
-  for (const phone of [page, ann]) {
-    await expect(matchScreen(phone).board).toBeVisible()
-    await useKeypad(phone)
-  }
-  return { code, ann }
-}
-
-const key = (page: Page, segment: number) => matchScreen(page).keypad.getByRole('button', { name: String(segment), exact: true })
-
-async function enter(page: Page, ...segments: number[]) {
-  for (const segment of segments) await key(page, segment).click()
+  const { code, phones: [ann] } = await playParty(page, network, ['Ann'])
+  return { code, ann: ann! }
 }
 
 /** How many darts the host's phone has saved of the match in progress. */
@@ -96,6 +82,23 @@ test.describe('reconnecting to a party', () => {
     await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
     await expect(hostLobby(page).player('Ann')).toContainText('Online')
 
+    await startPartyMatch(page)
+    await expect(matchScreen(ann).board).toBeVisible()
+  })
+
+  test('after a reload, the host is still the admin, and the lobby the match went back to comes back too', async ({ page, network }) => {
+    const { code, ann } = await maxAgainstAnn(page, network)
+    await page.reload()
+    await expect(matchScreen(page).board).toBeVisible()
+    await adminPanel(page).open()
+    await expect(adminPanel(page).player('Max')).toContainText('Host')
+
+    await adminPanel(page).endMatch()
+    await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
+    await page.reload()
+    await expect(hostLobby(page).code).toHaveText(code)
+    await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
+    await expect(hostLobby(page).player('Ann')).toContainText('Online')
     await startPartyMatch(page)
     await expect(matchScreen(ann).board).toBeVisible()
   })

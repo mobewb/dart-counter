@@ -39,8 +39,8 @@ async function party(setup: MatchSetup = clock) {
   const repository = memoryRepository()
   const bindings = Object.fromEntries(setup.names.map((name, player) => [`token-${name}`, player]))
   const host = hostParty(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
-  const join = async (name: string, token = `token-${name}`) => {
-    const guest = guestParty(await transport.join(CODE), { name, token })
+  const join = async (name: string, token = `token-${name}`, history = memoryRepository()) => {
+    const guest = guestParty(await transport.join(CODE), { name, token, repository: history, now: () => 7 })
     await settle()
     return guest
   }
@@ -200,6 +200,127 @@ describe('the admin on the host', () => {
   })
 })
 
+describe('removing a player mid-match', () => {
+  it('keeps the player in the match, tells their phone it was removed and drops it; the admin enters their darts', async () => {
+    const { host, join } = await party()
+    const ann = await join('Ann')
+    const bob = await join('Bob')
+    host.removePlayer(0)
+    await settle()
+    expect(ann.getState().status).toBe('removed')
+    expect(host.getState().match.setup.names).toEqual(['Ann', 'Bob'])
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+    expect(host.getState().bindings).toEqual({ 'token-Bob': 1 })
+    expect(bob.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+
+    host.throwDart(s(1))
+    await settle()
+    expect(bob.getState().match?.darts).toEqual([s(1)])
+  })
+
+  it('makes the removed phone a spectator if it comes back', async () => {
+    const { host, join } = await party()
+    await join('Ann')
+    host.removePlayer(0)
+    await settle()
+    const back = await join('Ann')
+    expect(back.getState()).toMatchObject({ status: 'joined', you: null })
+  })
+})
+
+describe('a rematch through the lobby', () => {
+  it('takes every phone back to the lobby with the same players, where spectators and new guests join', async () => {
+    const { host, join } = await party()
+    const ann = await join('Ann')
+    const zoe = await join('Zoe')
+    host.throwDart(s(1))
+    await settle()
+
+    const { link, guests } = host.toLobby()
+    const lobby = hostLobby(link, { admin: null, roster: { names: host.getState().match.setup.names, bindings: host.getState().bindings, guests } })
+    await settle()
+    expect(ann.getState()).toMatchObject({ status: 'joined', match: null, you: 0 })
+    expect(zoe.getState()).toMatchObject({ status: 'joined', match: null, you: 2 })
+    const cid = await join('Cid')
+    expect(cid.getState()).toMatchObject({ status: 'joined', you: 3 })
+    expect(lobby.getState().players).toEqual([
+      { name: 'Ann', device: 'guest', online: true },
+      { name: 'Bob', device: 'guest', online: false },
+      { name: 'Zoe', device: 'guest', online: true },
+      { name: 'Cid', device: 'guest', online: true },
+    ])
+
+    // The match no longer answers: a dart from the lobby is turned down.
+    ann.throwDart(s(1))
+    await settle()
+    expect(host.getState().match.darts).toEqual([s(1)])
+  })
+
+  it('seats the admin again when they played', async () => {
+    const transport = createMemoryTransport()
+    const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
+    const host = hostParty(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1') })
+    const lobby = hostLobby(host.toLobby().link, { admin: 'Max', roster: { names: setup.names, bindings: {}, guests: new Map() } })
+    expect(lobby.getState().players).toEqual([
+      { name: 'Max', device: 'host', online: true },
+      { name: 'Ann', device: null, online: false },
+    ])
+  })
+})
+
+describe('a guest\'s history', () => {
+  const solo = startMatch({ mode: 'clock', names: ['Ann'], options: {} })
+  const finish = (host: { throwDart(dart: Dart): void }) => {
+    for (let segment = 1; segment <= 20; segment++) host.throwDart(s(segment))
+    host.throwDart({ segment: 25, multiplier: 1 })
+  }
+
+  it('gets the finished match, under the host\'s match id, with its winner and results', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    const saved = await history.listFinished()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toMatchObject({ id: 'm1', setup: solo, winner: 0, finishedAt: 7 })
+    expect(saved[0]?.darts).toHaveLength(21)
+    expect(saved[0]?.results).toEqual(host.getState().match.results)
+    expect(await history.loadCurrent()).toBeUndefined()
+  })
+
+  it('keeps a single entry when the final snapshot comes again, e.g. after a reconnect', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    const ann = await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    ann.close()
+    await join('Ann', 'token-Ann', history)
+    expect(await history.listFinished()).toHaveLength(1)
+  })
+
+  it('drops the match again when the host undoes the winning dart', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    host.undo()
+    await settle()
+    expect(await history.listFinished()).toEqual([])
+  })
+
+  it('leaves a spectator\'s history unchanged', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Zoe', 'token-Zoe', history)
+    finish(host)
+    await settle()
+    expect(await history.listFinished()).toEqual([])
+  })
+})
+
 describe('protocol versions', () => {
   it('answers a message on another protocol version with a version mismatch', async () => {
     const { transport, host } = await party()
@@ -223,10 +344,23 @@ describe('protocol versions', () => {
 })
 
 describe('leaving', () => {
-  it('shows a guest as disconnected once the host ends the party', async () => {
-    const { host, join } = await party()
+  it('tells every guest, player or spectator, that the admin ended the party, and frees the room code', async () => {
+    const { transport, host, join } = await party()
     const ann = await join('Ann')
+    const zoe = await join('Zoe')
     host.close()
+    await settle()
+    expect(ann.getState().status).toBe('ended')
+    expect(zoe.getState().status).toBe('ended')
+    await expect(transport.host(CODE)).resolves.toBeDefined()
+  })
+
+  it('shows a guest as disconnected when the host drops out without ending the party', async () => {
+    const transport = createMemoryTransport()
+    const room = await transport.host(CODE)
+    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    room.close()
     await settle()
     expect(ann.getState().status).toBe('disconnected')
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
 import type { HostedParty } from '../application/party/hosted'
-import { clearHostedParty, clearJoinedParty, DEFAULT_SETTINGS, loadEggs, loadHostedParty, loadJoinedParty, saveHostedParty, saveJoinedParty, loadPartyNames, partyToken, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import { clearHostedParty, clearJoinedParty, DEFAULT_SETTINGS, loadEggs, loadHostedParty, loadJoinedParty, loadPartyNames, loadPartySound, partyToken, rememberPartyName, saveHostedParty, saveJoinedParty, savePartySound, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
@@ -105,7 +105,7 @@ describe('party preferences', () => {
     const lobby = { code: 'ABC234', phase: 'lobby', players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }], bindings: { t: 1 } } satisfies HostedParty
     saveHostedParty(lobby, store)
     expect(loadHostedParty(store)).toEqual(lobby)
-    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 } } satisfies HostedParty
+    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: 'Max' } satisfies HostedParty
     saveHostedParty(match, store)
     expect(loadHostedParty(store)).toEqual(match)
     clearHostedParty(store)
@@ -126,5 +126,15 @@ describe('party preferences', () => {
     expect(loadJoinedParty(store)).toEqual({ code: 'ABC234', name: 'Ann' })
     clearJoinedParty(store)
     expect(loadJoinedParty(store)).toBeUndefined()
+  })
+
+  it('remembers whether a guest\'s phone has the sound on, off by default', () => {
+    const store = memoryStore()
+    expect(loadPartySound(store)).toBe(false)
+    savePartySound(true, store)
+    expect(loadPartySound(store)).toBe(true)
+    savePartySound(false, store)
+    expect(loadPartySound(store)).toBe(false)
+    expect(loadPartySound(failingStore)).toBe(false)
   })
 })

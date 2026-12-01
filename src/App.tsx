@@ -15,7 +15,8 @@ import { CelebrateProvider } from './ui/celebrate'
 import { GameScreen } from './ui/GameScreen'
 import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
-import { HostLobby, type PartyStart } from './ui/party/HostLobby'
+import { hostLobby } from './application/party/lobby'
+import { HostLobby, type PartyStart, type Reopened } from './ui/party/HostLobby'
 import { JoinParty } from './ui/party/JoinParty'
 import { HostMatch } from './ui/party/PartyMatch'
 import { useRoute } from './ui/route'
@@ -36,6 +37,10 @@ export function App({ repository, transport }: Props) {
   const [hosting, setHosting] = useState(() => loadHostedParty()?.phase === 'lobby')
   /** The party this phone hosts, once its match started. */
   const [party, setParty] = useState<HostParty | null>(null)
+  /** The admin's own player's name in the party, if they play. */
+  const [partyAdmin, setPartyAdmin] = useState<string | null>(null)
+  /** The party's lobby, back after a match. */
+  const [reopened, setReopened] = useState<Reopened | null>(null)
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
@@ -58,6 +63,7 @@ export function App({ repository, transport }: Props) {
         if (!active) return link.close()
         reopened = hostParty(link, { repository, current: match, bindings: hosted.bindings })
         setParty(reopened)
+        setPartyAdmin(hosted.admin)
       } catch (error) {
         // The room is lost: the match goes on, on this phone alone.
         console.warn('Could not reopen the party', error)
@@ -102,10 +108,30 @@ export function App({ repository, transport }: Props) {
   }
 
   // The host's phone keeps the match as on a single device; the party sends it to the guests.
-  const startParty = ({ setup, link, guests, bindings }: PartyStart) => {
+  const startParty = ({ setup, link, guests, bindings, admin }: PartyStart) => {
     const match = start(setup)
     setParty(hostParty(link, { repository, current: match, bindings, guests }))
-    saveHostedParty({ code: link.code, phase: 'match', matchId: match.id, bindings })
+    saveHostedParty({ code: link.code, phase: 'match', matchId: match.id, bindings, admin })
+    setPartyAdmin(admin)
+    setReopened(null)
+    setHosting(false)
+  }
+
+  // A rematch, or the admin ending the match: the party goes back to its lobby, where new guests can join.
+  const partyToLobby = () => {
+    if (!party) return
+    const { match, bindings } = party.getState()
+    const { link, guests } = party.toLobby()
+    const lobby = hostLobby(link, { admin: partyAdmin, roster: { names: match.setup.names, bindings, guests } })
+    setReopened({ lobby, admin: partyAdmin })
+    setHosting(true)
+    setParty(null)
+    exit()
+  }
+  const leaveLobby = () => {
+    reopened?.lobby.close()
+    setReopened(null)
+    clearHostedParty()
     setHosting(false)
   }
 
@@ -128,20 +154,16 @@ export function App({ repository, transport }: Props) {
     setParty(null)
     exit()
   }
-  const leaveLobby = () => {
-    clearHostedParty()
-    setHosting(false)
-  }
 
   return (
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
-          <JoinParty key={route.code} transport={transport} code={route.code} onLeave={() => go({ screen: 'home' })} />
+          <JoinParty key={route.code} transport={transport} repository={repository} code={route.code} onLeave={() => go({ screen: 'home' })} />
         ) : party && current ? (
-          <HostMatch key={current.id} party={party} past={past} settings={settings} onExit={endParty} />
+          <HostMatch key={current.id} party={party} past={past} settings={settings} admin={partyAdmin} onLobby={partyToLobby} onExit={endParty} />
         ) : hosting ? (
-          <HostLobby transport={transport} initial={last} onStart={startParty} onLeave={leaveLobby} />
+          <HostLobby transport={transport} initial={last} reopened={reopened ?? undefined} onStart={startParty} onLeave={leaveLobby} />
         ) : resuming ? null : showHistory && !current ? (
           <History repository={repository} onBack={() => setShowHistory(false)} />
         ) : !current ? (

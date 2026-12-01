@@ -36,7 +36,8 @@ async function party() {
   const repository = memoryRepository()
   const started = newCurrentMatch(clock, 0, 'm1')
   await repository.saveCurrent(started)
-  const host = hostParty(await transport.host(CODE), { repository, current: started, bindings })
+  const link = await transport.host(CODE)
+  const host = hostParty(link, { repository, current: started, bindings })
   const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
   await settle()
   /** The host's app comes back after a reload: the saved match, under the same room code. */
@@ -44,15 +45,17 @@ async function party() {
     const current = await repository.loadCurrent()
     return hostParty(await openRoom(transport, { reclaim: CODE }), { repository, current: current!, bindings })
   }
-  return { host, ann, reload }
+  /** The host's page goes (a reload, a crash): its connections drop, with no word to the guests. */
+  const goAway = () => link.close()
+  return { host, ann, goAway, reload }
 }
 
 describe('when the host goes away', () => {
   it('a guest waits for the host, then is back as the same player, with the same score, once it returns', async () => {
-    const { host, ann, reload } = await party()
+    const { host, ann, goAway, reload } = await party()
     host.throwDart(s(1))
     await settle()
-    host.close()
+    goAway()
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'waitingForHost', you: 0 })
     expect(ann.getState().match?.darts).toEqual([s(1)])
@@ -64,8 +67,8 @@ describe('when the host goes away', () => {
   })
 
   it('a guest that leaves while waiting stops trying to get back', async () => {
-    const { host, ann, reload } = await party()
-    host.close()
+    const { ann, goAway, reload } = await party()
+    goAway()
     await settle()
     ann.close()
     const back = await reload()
@@ -74,11 +77,18 @@ describe('when the host goes away', () => {
   })
 
   it('a guest keeps trying while the host is still away', async () => {
-    const { host, ann, reload } = await party()
-    host.close()
+    const { ann, goAway, reload } = await party()
+    goAway()
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(ann.getState().status).toBe('waitingForHost')
     await reload()
     await vi.waitFor(() => expect(ann.getState().status).toBe('joined'))
+  })
+
+  it('a guest whose host ended the party does not wait for it', async () => {
+    const { host, ann } = await party()
+    host.close()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(ann.getState().status).toBe('ended')
   })
 })

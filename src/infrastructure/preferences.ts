@@ -153,7 +153,7 @@ export function loadHostedParty(store = defaultStore()): HostedParty | undefined
   if (!isRecord(saved) || typeof saved.code !== 'string' || !isBindings(saved.bindings)) return undefined
   const { code, bindings } = saved
   if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isLobbyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings }
-  if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings }
+  if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings, admin: typeof saved.admin === 'string' ? saved.admin : null }
   return undefined
 }
 
@@ -182,4 +182,15 @@ export function saveJoinedParty(party: JoinedParty, store = defaultStore()): voi
 
 export function clearJoinedParty(store = defaultStore()): void {
   write(store, JOINED_PARTY, 'null')
+}
+
+const PARTY_SOUND = `${STORAGE_NAME}:party-sound`
+
+/** Whether the caller and buzzes are on, on this phone as a guest; off unless turned on here. */
+export function loadPartySound(store = defaultStore()): boolean {
+  return read(store, PARTY_SOUND) === 'on'
+}
+
+export function savePartySound(on: boolean, store = defaultStore()): void {
+  write(store, PARTY_SOUND, on ? 'on' : 'off')
 }

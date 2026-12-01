@@ -41,6 +41,10 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Player token** | A random id each phone keeps for parties. Joining again with it (a reload, the link opened again) gives a guest back the same player; only the host sees it. | — |
 | **Offline** | A guest whose phone lost its connection to the host. Its player stays in the match; the admin can enter their darts until the phone is back. | Offline / Hors ligne |
 | **Waiting for host** | What a guest's phone shows while the host is unreachable (e.g. reloading): no darts can be entered, and it carries on once the host is back. | Waiting for host… / En attente de l'hôte… |
+| **Admin** | The person running the party on the host. Beyond a guest, they undo any dart, enter darts for any player, remove a player, end the match and end the party. | — |
+| **Lobby** | The party before a match, and again after one for a rematch: guests join (8 players at most), the admin arranges the players and starts the match. | Lobby / Salon |
+| **Removed player** | A player whose phone the admin took out of the party. In the lobby they leave the player list; mid-match they stay in it (the sides are locked) and the admin enters their darts. Their phone shows the removed screen. | You were removed from the party / Vous avez été retiré de la partie |
+| **End the party** | The admin closing the party: every guest is disconnected and sees "Party ended", and the room code is freed. Ending the *match* instead takes the party back to the lobby. | End the party / Terminer la partie |
 
 ## X01
 

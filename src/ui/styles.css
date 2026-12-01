@@ -732,4 +732,7 @@ button.team-badge { min-height: 44px; }
 .party-status .hint { margin: 0; flex: 1; min-width: 0; }
 .party-status__sound { margin-left: auto; font-size: 0.8rem; }
 .party-status__sound[aria-pressed='true'] { color: var(--accent); }
+.party-admin { display: grid; gap: 8px; }
+.party-admin summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 0.9rem; min-height: 44px; display: flex; align-items: center; }
+.party-admin[open] { padding-bottom: 8px; }
 .chip--your-turn { background: rgb(198 255 61 / 0.16); color: var(--accent); border: 1px solid rgb(198 255 61 / 0.45); font-weight: 800; }

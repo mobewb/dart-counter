@@ -46,6 +46,12 @@ describe('host messages', () => {
     expect(parseHostMessage({ v, type: 'rejected', reason: 'notYourTurn' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'notYourTurn' } })
   })
 
+  it('reads the admin removing the guest, ending the party, and a full party', () => {
+    expect(parseHostMessage(toWire({ type: 'removed' }))).toEqual({ ok: true, message: { type: 'removed' } })
+    expect(parseHostMessage(toWire({ type: 'partyEnded' }))).toEqual({ ok: true, message: { type: 'partyEnded' } })
+    expect(parseHostMessage({ v, type: 'rejected', reason: 'partyFull' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'partyFull' } })
+  })
+
   it('reads the version mismatch reply of a host on any protocol version', () => {
     expect(parseHostMessage({ v: 99, type: 'versionMismatch', version: 99 })).toEqual({ ok: true, message: { type: 'versionMismatch', version: 99 } })
     expect(parseHostMessage({ v: 99, type: 'rejected', reason: 'notYourTurn' })).toEqual({ ok: false, error: 'versionMismatch' })
