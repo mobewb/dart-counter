@@ -1,5 +1,7 @@
 import type { Dart } from '../../domain'
 import { openMatch, type Match } from '../match'
+import type { MatchRepository } from '../match-repository'
+import { toMatchSetup } from '../modes'
 import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
 import type { GuestLink, Unsubscribe } from './transport'
 
@@ -42,6 +44,9 @@ interface Options {
   name: string
   /** This device's player token: joining again with it gives back the same player. */
   token: string
+  /** This phone's history: a player's phone keeps the finished match, as the host does; a spectator's keeps nothing. */
+  repository?: MatchRepository
+  now?: () => number
 }
 
 const initial: GuestPartyState = { status: 'joining', matchId: null, match: null, players: [], you: null, rejection: null }
@@ -57,8 +62,27 @@ function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'mat
 }
 
 /** Joins the party on the other end of `link` as `name`, and follows the host's snapshots. */
-export function guestParty(link: GuestLink, { name, token }: Options): GuestParty {
+export function guestParty(link: GuestLink, { name, token, repository, now = Date.now }: Options): GuestParty {
   let state = initial
+  /** The match last put in this phone's history, by id and log length: a repeated final snapshot changes nothing. */
+  let saved: { id: string; darts: number } | null = null
+  // Saved under the host's match id, so the history keeps one entry per match.
+  const keepInHistory = () => {
+    const { matchId: id, match, you } = state
+    if (!repository || !id || !match || you === null) return
+    const { winner } = match.state
+    if (winner === null) {
+      if (saved?.id === id) repository.removeFinished(id).catch(() => {})
+      saved = null
+    } else if (saved?.id !== id || saved.darts !== match.darts.length) {
+      saved = { id, darts: match.darts.length }
+      const at = now()
+      repository.saveFinished({
+        id, setup: toMatchSetup(match.setup), darts: [...match.darts], startedAt: at, updatedAt: at, finishedAt: at,
+        winner, results: match.results, players: match.players,
+      }).catch(() => {})
+    }
+  }
   const subscribers = new Set<() => void>()
   const update = (patch: Partial<GuestPartyState>) => {
     state = { ...state, ...patch }
@@ -83,7 +107,9 @@ export function guestParty(link: GuestLink, { name, token }: Options): GuestPart
       join(joinedAs)
     } else {
       const replayed = replay(message.snapshot)
-      if (replayed) update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+      if (!replayed) return
+      update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+      keepInHistory()
     }
   })
   // Once removed or ended, the drop that follows is no news.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
-import { DEFAULT_SETTINGS, loadEggs, loadPartyNames, partyToken, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import { DEFAULT_SETTINGS, loadEggs, loadPartyNames, loadPartySound, partyToken, savePartySound, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
@@ -96,5 +96,15 @@ describe('party preferences', () => {
     rememberPartyName(' ann ', store)
     expect(loadPartyNames(store)).toEqual(['ann', 'Bob'])
     expect(loadPartyNames(failingStore)).toEqual([])
+  })
+
+  it('remembers whether a guest\'s phone has the sound on, off by default', () => {
+    const store = memoryStore()
+    expect(loadPartySound(store)).toBe(false)
+    savePartySound(true, store)
+    expect(loadPartySound(store)).toBe(true)
+    savePartySound(false, store)
+    expect(loadPartySound(store)).toBe(false)
+    expect(loadPartySound(failingStore)).toBe(false)
   })
 })

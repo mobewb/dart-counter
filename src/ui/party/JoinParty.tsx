@@ -2,12 +2,15 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
 import { readRoomCode } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
+import type { MatchRepository } from '../../application/match-repository'
 import { loadPartyNames, partyToken, rememberPartyName } from '../../infrastructure/preferences'
 import { useI18n } from '../i18n'
 import { GuestMatch } from './PartyMatch'
 
 interface Props {
   transport: PartyTransport
+  /** This phone's history, where a player's phone keeps the finished match. */
+  repository: MatchRepository
   /** The room code of the invite link opened; null to type one. */
   code: string | null
   onLeave: () => void
@@ -16,7 +19,7 @@ interface Props {
 type Connection = { status: 'form' } | { status: 'connecting' } | { status: 'unreachable' } | { status: 'connected'; guest: GuestParty }
 
 /** A guest's phone: asks for the room code (unless the invite link gave it) and a name, then follows the lobby. */
-export function JoinParty({ transport, code, onLeave }: Props) {
+export function JoinParty({ transport, repository, code, onLeave }: Props) {
   const { t } = useI18n()
   const [typedCode, setTypedCode] = useState('')
   const [remembered] = useState(loadPartyNames)
@@ -38,13 +41,13 @@ export function JoinParty({ transport, code, onLeave }: Props) {
     setConnection({ status: 'connecting' })
     try {
       const link = await transport.join(room)
-      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken() }) })
+      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken(), repository }) })
     } catch {
       setConnection({ status: 'unreachable' })
     }
   }
 
-  if (guest) return <Following guest={guest} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
+  if (guest) return <Following guest={guest} repository={repository} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>
       <section className="card">
@@ -102,6 +105,7 @@ function NameForm({ name, remembered, onName }: { name: string; remembered: stri
 
 interface FollowingProps {
   guest: GuestParty
+  repository: MatchRepository
   name: string
   onName: (name: string) => void
   onJoin: () => void
@@ -109,10 +113,10 @@ interface FollowingProps {
 }
 
 /** The party as a guest sees it, once connected: the lobby, then the match. */
-function Following({ guest, name, onName, onJoin, onLeave }: FollowingProps) {
+function Following({ guest, repository, name, onName, onJoin, onLeave }: FollowingProps) {
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
   const { match } = state
-  if (state.status === 'joined' && match) return <GuestMatch guest={guest} state={{ ...state, match }} onLeave={onLeave} />
+  if (state.status === 'joined' && match) return <GuestMatch guest={guest} repository={repository} state={{ ...state, match }} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>
       <Lobby guest={guest} state={state} name={name} onName={onName} onJoin={onJoin} onLeave={onLeave} />
@@ -120,7 +124,7 @@ function Following({ guest, name, onName, onJoin, onLeave }: FollowingProps) {
   )
 }
 
-function Lobby({ state, name, onName, onJoin, onLeave }: FollowingProps & { state: GuestPartyState }) {
+function Lobby({ state, name, onName, onJoin, onLeave }: Omit<FollowingProps, 'repository'> & { state: GuestPartyState }) {
   const { t } = useI18n()
 
   if (state.status === 'outdated') {

@@ -39,8 +39,8 @@ async function party(setup: MatchSetup = clock) {
   const repository = memoryRepository()
   const bindings = Object.fromEntries(setup.names.map((name, player) => [`token-${name}`, player]))
   const host = hostParty(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
-  const join = async (name: string, token = `token-${name}`) => {
-    const guest = guestParty(await transport.join(CODE), { name, token })
+  const join = async (name: string, token = `token-${name}`, history = memoryRepository()) => {
+    const guest = guestParty(await transport.join(CODE), { name, token, repository: history, now: () => 7 })
     await settle()
     return guest
   }
@@ -265,6 +265,59 @@ describe('a rematch through the lobby', () => {
       { name: 'Max', device: 'host', online: true },
       { name: 'Ann', device: null, online: false },
     ])
+  })
+})
+
+describe('a guest\'s history', () => {
+  const solo = startMatch({ mode: 'clock', names: ['Ann'], options: {} })
+  const finish = (host: { throwDart(dart: Dart): void }) => {
+    for (let segment = 1; segment <= 20; segment++) host.throwDart(s(segment))
+    host.throwDart({ segment: 25, multiplier: 1 })
+  }
+
+  it('gets the finished match, under the host\'s match id, with its winner and results', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    const saved = await history.listFinished()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]).toMatchObject({ id: 'm1', setup: solo, winner: 0, finishedAt: 7 })
+    expect(saved[0]?.darts).toHaveLength(21)
+    expect(saved[0]?.results).toEqual(host.getState().match.results)
+    expect(await history.loadCurrent()).toBeUndefined()
+  })
+
+  it('keeps a single entry when the final snapshot comes again, e.g. after a reconnect', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    const ann = await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    ann.close()
+    await join('Ann', 'token-Ann', history)
+    expect(await history.listFinished()).toHaveLength(1)
+  })
+
+  it('drops the match again when the host undoes the winning dart', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Ann', 'token-Ann', history)
+    finish(host)
+    await settle()
+    host.undo()
+    await settle()
+    expect(await history.listFinished()).toEqual([])
+  })
+
+  it('leaves a spectator\'s history unchanged', async () => {
+    const { host, join } = await party(solo)
+    const history = memoryRepository()
+    await join('Zoe', 'token-Zoe', history)
+    finish(host)
+    await settle()
+    expect(await history.listFinished()).toEqual([])
   })
 })
 
