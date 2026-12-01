@@ -6,7 +6,7 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
-import { endHostedParty, hostedLobby, hostMatch, hostsSavedLobby, openLobbyRoom, reopenHostedMatch } from './hosting'
+import { endHostedParty, hostedLobby, startHostedMatch, hostsSavedLobby, openLobbyRoom, reopenHostedMatch } from './hosting'
 
 function memoryRepository(): MatchRepository {
   let current: CurrentMatch | undefined
@@ -39,7 +39,7 @@ async function hostedMatch() {
   const store = createLocalPartyStore(memoryStorage())
   const current = newCurrentMatch(clock, 0, 'm1')
   const link = await transport.host(CODE)
-  const party = hostMatch(link, store, { repository, current, bindings: { 'token-Ann': 0, 'token-Bob': 1 }, admin: 'Max' })
+  const party = startHostedMatch(link, store, { repository, current, bindings: { 'token-Ann': 0, 'token-Bob': 1 }, admin: 'Max' })
   const join = async (name: string) => {
     const guest = guestParty(await transport.join(CODE), { name, token: `token-${name}` })
     await settle()

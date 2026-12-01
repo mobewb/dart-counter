@@ -8,7 +8,7 @@ import { newCurrentMatch } from '../match-persistence'
 import { startMatch, type MatchRequest } from '../match-setup'
 import { gameModes, type GameModeId, type MatchSetup } from '../modes'
 import { guestParty } from './guest'
-import { hostParty } from './host'
+import { hostPartyMatch } from './host'
 import { hostLobby } from './lobby'
 import { PROTOCOL_VERSION } from './protocol'
 
@@ -38,7 +38,7 @@ async function party(setup: MatchSetup = clock) {
   const transport = createMemoryTransport()
   const repository = memoryRepository()
   const bindings = Object.fromEntries(setup.names.map((name, player) => [`token-${name}`, player]))
-  const host = hostParty(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
+  const host = hostPartyMatch(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
   const join = async (name: string, token = `token-${name}`, history = memoryRepository()) => {
     const guest = guestParty(await transport.join(CODE), { name, token, repository: history, now: () => 7 })
     await settle()
@@ -102,7 +102,7 @@ describe('starting the match from the lobby', () => {
     await settle()
     const { link, guests } = lobby.release()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
-    const host = hostParty(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: lobby.getState().bindings, guests })
+    const host = hostPartyMatch(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: lobby.getState().bindings, guests })
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'joined', matchId: 'm1', you: 1 })
     expect(host.getState().players[1]).toEqual({ name: 'Ann', device: 'guest', online: true })
@@ -204,7 +204,7 @@ describe('the players a party shows', () => {
   it('tells the admin\'s own player, a guest\'s and a player with no phone apart', async () => {
     const transport = createMemoryTransport()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann', 'Cid'], options: {} })
-    const host = hostParty(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: { 'token-Ann': 1 }, admin: 'max' })
+    const host = hostPartyMatch(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: { 'token-Ann': 1 }, admin: 'max' })
     const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
     await settle()
     const players = [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: true }, { name: 'Cid', device: null, online: false }]
@@ -275,7 +275,7 @@ describe('a phone removed in the lobby', () => {
     lobby.removePlayer(1)
     const { link, guests, removed } = lobby.release()
     const setup = startMatch({ mode: 'clock', names: ['Max'], options: {} })
-    hostParty(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), guests, removed })
+    hostPartyMatch(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), guests, removed })
     const back = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
     await settle()
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
@@ -313,7 +313,7 @@ describe('a rematch through the lobby', () => {
   it('seats the admin again when they played', async () => {
     const transport = createMemoryTransport()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
-    const host = hostParty(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1') })
+    const host = hostPartyMatch(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1') })
     const lobby = hostLobby(host.toLobby().link, { admin: 'Max', roster: { names: setup.names, bindings: {}, guests: new Map() } })
     expect(lobby.getState().players).toEqual([
       { name: 'Max', device: 'host', online: true },
@@ -456,12 +456,12 @@ describe.each(gameModes)('a guest replaying a %s snapshot', (mode) => {
       host.throwDart(dart)
     }
     await settle()
-    const hostMatch = host.getState().match
+    const startHostedMatch = host.getState().match
     const guestMatch = spectator.getState().match!
-    expect(hostMatch.darts.length).toBeGreaterThan(3)
-    expect(guestMatch.state).toEqual(hostMatch.state)
-    expect(guestMatch.thrower).toBe(hostMatch.thrower)
-    expect(guestMatch.results).toEqual(hostMatch.results)
-    expect(guestMatch).toEqual(openMatch(setup, hostMatch.darts))
+    expect(startHostedMatch.darts.length).toBeGreaterThan(3)
+    expect(guestMatch.state).toEqual(startHostedMatch.state)
+    expect(guestMatch.thrower).toBe(startHostedMatch.thrower)
+    expect(guestMatch.results).toEqual(startHostedMatch.results)
+    expect(guestMatch).toEqual(openMatch(setup, startHostedMatch.darts))
   })
 })

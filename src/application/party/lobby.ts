@@ -33,7 +33,7 @@ export interface PartyLobby {
   setAdmin(name: string | null): AdminRefusal | null
   /**
    * Stops answering on the link and hands it over, open, to the match
-   * (see hostParty), with the guests joined; closing the lobby then leaves it open.
+   * (see hostPartyMatch), with the guests joined; closing the lobby then leaves it open.
    */
   release(): Handover
   /** Ends the party: every guest is disconnected and the room code freed. Does nothing once released. */
@@ -68,7 +68,7 @@ interface Seat {
 
 const HOST = 'host'
 
-/** The party a lobby opens again with, after a match (see HostParty.toLobby). */
+/** The party a lobby opens again with, after a match (see PartyMatchHost.toLobby). */
 export interface Roster extends Handover {
   /** The match's players, in order. */
   names: readonly string[]

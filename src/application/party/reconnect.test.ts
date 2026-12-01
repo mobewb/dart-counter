@@ -6,7 +6,7 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
-import { hostParty } from './host'
+import { hostPartyMatch } from './host'
 import { openRoom } from './room-code'
 
 function memoryRepository(): MatchRepository {
@@ -37,13 +37,13 @@ async function party() {
   const started = newCurrentMatch(clock, 0, 'm1')
   await repository.saveCurrent(started)
   const link = await transport.host(CODE)
-  const host = hostParty(link, { repository, current: started, bindings })
+  const host = hostPartyMatch(link, { repository, current: started, bindings })
   const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
   await settle()
   /** The host's app comes back after a reload: the saved match, under the same room code. */
   const reload = async () => {
     const current = await repository.loadCurrent()
-    return hostParty(await openRoom(transport, { reclaim: CODE }), { repository, current: current!, bindings })
+    return hostPartyMatch(await openRoom(transport, { reclaim: CODE }), { repository, current: current!, bindings })
   }
   /** The host's page goes (a reload, a crash): its connections drop, with no word to the guests. */
   const goAway = () => link.close()

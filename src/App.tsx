@@ -17,7 +17,7 @@ import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
 import { HostLobby, type PartyStart } from './ui/party/HostLobby'
 import { JoinParty } from './ui/party/JoinParty'
-import { HostMatch } from './ui/party/PartyMatch'
+import { HostMatchScreen } from './ui/party/PartyMatch'
 import { useHostedParty } from './ui/party/use-hosted-party'
 import { useRoute } from './ui/route'
 import { Setup } from './ui/Setup'
@@ -133,7 +133,7 @@ export function App({ repository, transport, partyStore }: Props) {
         {route.screen === 'join' ? (
           <JoinParty key={joinKey} transport={transport} repository={repository} store={partyStore} code={route.code} onJoined={joined} onLeave={leaveJoin} />
         ) : hosted.match && current ? (
-          <HostMatch key={current.id} party={hosted.match.party} past={past} settings={settings} onLobby={partyToLobby} onExit={endParty} />
+          <HostMatchScreen key={current.id} party={hosted.match.party} past={past} settings={settings} onLobby={partyToLobby} onExit={endParty} />
         ) : hosted.hosting ? (
           <HostLobby transport={transport} store={partyStore} initial={last} reopened={hosted.reopened ?? undefined} onStart={startParty} onLeave={hosted.leaveLobby} />
         ) : resuming ? null : showHistory && !current ? (

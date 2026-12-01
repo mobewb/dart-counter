@@ -10,7 +10,7 @@ import type { GuestMessage, PartyPlayer, PartySnapshot, PlayerDevice, RejectReas
 import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
-export interface HostPartyState {
+export interface PartyMatchHostState {
   match: Match
   players: PartyPlayer[]
   /** Kept so a reloaded host can give guests back their players. */
@@ -20,8 +20,8 @@ export interface HostPartyState {
 }
 
 /** The admin's device: the only source of truth of the party (host-authoritative). */
-export interface HostParty {
-  getState(): HostPartyState
+export interface PartyMatchHost {
+  getState(): PartyMatchHostState
   /** Calls `listener` after every change; for React's useSyncExternalStore. */
   subscribe(listener: () => void): Unsubscribe
   /** The admin enters a dart, for whichever side is up. */
@@ -54,7 +54,7 @@ interface Options {
   admin?: string | null
   /** Guests' phones already connected, by the player token they joined with: the lobby's, handed over (see PartyLobby.release). */
   guests?: ReadonlyMap<PeerId, string>
-  /** The phones the admin removed earlier in the party (see HostPartyState.removed). */
+  /** The phones the admin removed earlier in the party (see PartyMatchHostState.removed). */
   removed?: Removed
   now?: () => number
 }
@@ -63,7 +63,7 @@ interface Options {
  * Hosts a party over `link`: owns the match, validates the guests' intents,
  * saves each change, and sends every guest a full snapshot after each one.
  */
-export function hostParty(link: HostLink, { repository, current, bindings: bound = {}, admin = null, guests = new Map(), removed: removedBefore = {}, now = Date.now }: Options): HostParty {
+export function hostPartyMatch(link: HostLink, { repository, current, bindings: bound = {}, admin = null, guests = new Map(), removed: removedBefore = {}, now = Date.now }: Options): PartyMatchHost {
   let bindings = bound
   let removed = removedBefore
   let match: Match = openMatch(current.setup, current.darts)
@@ -80,7 +80,7 @@ export function hostParty(link: HostLink, { repository, current, bindings: bound
     const device = deviceOf(name, player)
     return { name, device, online: device === 'host' || (device === 'guest' && [...joined.values()].includes(player)) }
   })
-  let state: HostPartyState = { match, players: players(), bindings, removed }
+  let state: PartyMatchHostState = { match, players: players(), bindings, removed }
 
   const reply = replyOver(link)
   const snapshotFor = (you: number | null): PartySnapshot => ({ match: { id: current.id, setup: toMatchSetup(match.setup), darts: [...match.darts] }, players: state.players, you })

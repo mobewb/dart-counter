@@ -3,7 +3,7 @@ import type { Played } from '../../application/achievements'
 import { loadHistory } from '../../application/history'
 import type { MatchRepository } from '../../application/match-repository'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
-import type { HostParty } from '../../application/party/host'
+import type { PartyMatchHost } from '../../application/party/host'
 import { mayThrow, mayUndo } from '../../application/party/intents'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
@@ -18,7 +18,7 @@ const END_PARTY: ExitCopy = { title: 'confirmEndParty', hint: 'endPartyHint', co
 const LEAVE_PARTY: ExitCopy = { title: 'confirmLeaveParty', hint: 'leavePartyHint', confirm: 'leaveParty', done: 'leaveParty' }
 
 interface HostProps {
-  party: HostParty
+  party: PartyMatchHost
   past?: readonly Played[]
   settings: Settings
   /** Takes the party back to the lobby: a rematch, or the admin ending the match. */
@@ -31,7 +31,7 @@ interface HostProps {
  * The match on the host's phone. The admin may enter a dart for whichever
  * side is up and undo any dart, across turns; they manage the party from here.
  */
-export function HostMatch({ party, past, settings, onLobby, onExit }: HostProps) {
+export function HostMatchScreen({ party, past, settings, onLobby, onExit }: HostProps) {
   const { t } = useI18n()
   const { match, players } = useSyncExternalStore(party.subscribe, party.getState)
   // A sleeping host would drop every guest.
@@ -159,7 +159,7 @@ interface GuestProps {
  * caller stays quiet unless turned on on this phone, which remembers it. Only
  * what the guest's own player unlocks is shown.
  */
-export function GuestMatch({ guest, repository, store, state, onLeave }: GuestProps) {
+export function GuestMatchScreen({ guest, repository, store, state, onLeave }: GuestProps) {
   const { t } = useI18n()
   const { match, matchId, you } = state
   const [sound, setSound] = useState(store.sound)

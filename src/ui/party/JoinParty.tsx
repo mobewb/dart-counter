@@ -6,7 +6,7 @@ import type { PartyTransport } from '../../application/party/transport'
 import type { MatchRepository } from '../../application/match-repository'
 import type { PartyStore } from '../../application/party/party-store'
 import { useI18n } from '../i18n'
-import { GuestMatch } from './PartyMatch'
+import { GuestMatchScreen } from './PartyMatch'
 
 interface Props {
   transport: PartyTransport
@@ -143,7 +143,7 @@ interface FollowingProps {
 function Following({ guest, repository, store, name, onName, onJoin, onLeave }: FollowingProps) {
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
   const { match } = state
-  if ((state.status === 'joined' || state.status === 'waitingForHost') && match) return <GuestMatch guest={guest} repository={repository} store={store} state={{ ...state, match }} onLeave={onLeave} />
+  if ((state.status === 'joined' || state.status === 'waitingForHost') && match) return <GuestMatchScreen guest={guest} repository={repository} store={store} state={{ ...state, match }} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>
       <Lobby guest={guest} state={state} name={name} onName={onName} onJoin={onJoin} onLeave={onLeave} />
