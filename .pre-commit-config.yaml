@@ -16,6 +16,18 @@ repos:
 
   - repo: local
     hooks:
+      - id: format
+        name: format (oxfmt)
+        entry: npx oxfmt --check
+        language: system
+        files: \.(ts|tsx|js|jsx|json|ya?ml)$
+        exclude: ^package-lock\.json$
+      - id: lint
+        name: lint (oxlint)
+        entry: npx oxlint
+        language: system
+        files: \.(ts|tsx|js|jsx)$|^\.oxlintrc\.json$
+        pass_filenames: false
       - id: typecheck
         name: typecheck
         entry: npm run typecheck

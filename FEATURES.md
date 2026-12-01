@@ -260,7 +260,7 @@ See [ADR-007](docs/adr/007-multiplayer-host-authoritative-over-webrtc.md) for th
 
 | Area | Details |
 | --- | --- |
-| Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests) |
+| Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests), oxlint and oxfmt (lint and formatting) |
 | Dependencies | `react` and `react-dom` at runtime, plus `peerjs` for party mode, loaded on demand |
 | Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings, easter eggs found, and for parties: the player token, names used, a guest's sound choice, and the party hosted or joined, to pick it up after a reload); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
 | Backend | None — fully static front-end; party mode uses the public PeerJS broker and Google STUN server to link phones |
