@@ -1,0 +1,151 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { guestParty, type GuestParty } from '../../application/party/guest'
+import { readRoomCode } from '../../application/party/room-code'
+import type { PartyTransport } from '../../application/party/transport'
+import { loadPartyNames, partyToken, rememberPartyName } from '../../infrastructure/preferences'
+import { useI18n } from '../i18n'
+
+interface Props {
+  transport: PartyTransport
+  /** The room code of the invite link opened; null to type one. */
+  code: string | null
+  onLeave: () => void
+}
+
+type Connection = { status: 'form' } | { status: 'connecting' } | { status: 'unreachable' } | { status: 'connected'; guest: GuestParty }
+
+/** A guest's phone: asks for the room code (unless the invite link gave it) and a name, then follows the lobby. */
+export function JoinParty({ transport, code, onLeave }: Props) {
+  const { t } = useI18n()
+  const [typedCode, setTypedCode] = useState('')
+  const [remembered] = useState(loadPartyNames)
+  const [name, setName] = useState(() => remembered[0] ?? '')
+  const [badCode, setBadCode] = useState(false)
+  const [connection, setConnection] = useState<Connection>({ status: 'form' })
+
+  // The phone leaves the party with the screen.
+  const guest = connection.status === 'connected' ? connection.guest : undefined
+  useEffect(() => () => guest?.close(), [guest])
+
+  const join = async () => {
+    const as = name.trim()
+    if (!as) return
+    rememberPartyName(as)
+    if (guest) return guest.join(as)
+    const room = code ?? readRoomCode(typedCode)
+    if (!room) return setBadCode(true)
+    setConnection({ status: 'connecting' })
+    try {
+      const link = await transport.join(room)
+      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken() }) })
+    } catch {
+      setConnection({ status: 'unreachable' })
+    }
+  }
+
+  return (
+    <main className="screen setup party">
+      <header className="topbar">
+        <button className="ghost" onClick={onLeave} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
+        <h1 className="topbar__info"><strong>{t('joinParty')}</strong></h1>
+        <span />
+      </header>
+      {guest ? (
+        <Following guest={guest} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
+      ) : (
+        <section className="card">
+          {code ? (
+            <>
+              <h2>{t('roomCode')}</h2>
+              <p className="room-code">{code}</p>
+            </>
+          ) : (
+            <div className="names">
+              <input value={typedCode} maxLength={9} autoCapitalize="characters" autoComplete="off" aria-label={t('roomCode')} placeholder={t('roomCode')} onChange={(e) => (setTypedCode(e.target.value), setBadCode(false))} />
+            </div>
+          )}
+          {badCode && <p className="hint" role="alert">{t('badCode')}</p>}
+          <NameForm name={name} remembered={remembered} onName={setName} />
+          {connection.status === 'unreachable' && <p className="hint" role="alert">{t('unreachable')}</p>}
+          <button className="cta" onClick={join} disabled={connection.status === 'connecting' || !name.trim()}>
+            {connection.status === 'connecting' ? t('joining') : t('join')}
+          </button>
+        </section>
+      )}
+    </main>
+  )
+}
+
+function NameForm({ name, remembered, onName }: { name: string; remembered: string[]; onName: (name: string) => void }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <div className="names">
+        <input value={name} maxLength={16} aria-label={t('yourName')} placeholder={t('yourName')} onChange={(e) => onName(e.target.value)} />
+      </div>
+      {remembered.length > 0 && (
+        <div className="party-entries" role="group" aria-label={t('rememberedNames')}>
+          {remembered.map((known) => <button key={known} className="draw-btn" onClick={() => onName(known)}>{known}</button>)}
+        </div>
+      )}
+    </>
+  )
+}
+
+interface FollowingProps {
+  guest: GuestParty
+  name: string
+  onName: (name: string) => void
+  onJoin: () => void
+  onLeave: () => void
+}
+
+/** The lobby as a guest sees it, once connected. */
+function Following({ guest, name, onName, onJoin, onLeave }: FollowingProps) {
+  const { t } = useI18n()
+  const state = useSyncExternalStore(guest.subscribe, guest.getState)
+
+  if (state.status === 'outdated') {
+    return (
+      <section className="card" role="alert">
+        <p>{t('outdated')}</p>
+        <button className="cta" onClick={() => location.reload()}>{t('reload')}</button>
+      </section>
+    )
+  }
+  if (state.status === 'disconnected') {
+    return (
+      <section className="card" role="alert">
+        <p>{t('disconnected')}</p>
+        <button className="cta" onClick={onLeave}>{t('back')}</button>
+      </section>
+    )
+  }
+  if (state.status === 'joining') {
+    if (!state.rejection) return <p className="hint" role="status">{t('joining')}</p>
+    return (
+      <section className="card">
+        <NameForm name={name} remembered={[]} onName={onName} />
+        <p className="hint" role="alert">{t('nameTaken')}</p>
+        <button className="cta" onClick={onJoin} disabled={!name.trim()}>{t('join')}</button>
+      </section>
+    )
+  }
+  return (
+    <section className="card">
+      <h2>{t('players')}</h2>
+      <p className="hint">{t('waitingStart')}</p>
+      <ul className="lobby-players" aria-label={t('players')}>
+        {state.players.map((player, i) => (
+          <li key={player.name} className="lobby-player">
+            <span className="lobby-player__name">
+              <strong>{player.name}</strong>
+              {i === state.you && <small className="lobby-player__status is-online">({t('you')})</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <button className="ghost" onClick={onLeave}>{t('leaveParty')}</button>
+    </section>
+  )
+}

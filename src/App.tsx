@@ -6,18 +6,30 @@ import { leaveMatch, newCurrentMatch, resumeMatch, saveProgress } from './applic
 import type { CurrentMatch, MatchRepository } from './application/match-repository'
 import { rematch as dealRematch } from './application/match-setup'
 import type { MatchSetup } from './application/modes'
+import type { PartyTransport } from './application/party/transport'
 import { requestPersistentStorage } from './infrastructure/persistent-storage'
 import { loadLastSetup, loadSettings, saveLastSetup, saveSettings, type Settings } from './infrastructure/preferences'
 import { CelebrateProvider } from './ui/celebrate'
 import { GameScreen } from './ui/GameScreen'
 import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
+import { HostLobby } from './ui/party/HostLobby'
+import { JoinParty } from './ui/party/JoinParty'
+import { useRoute } from './ui/route'
 import { Setup } from './ui/Setup'
 
 /** Saving is best effort: the match goes on if storage fails. */
 const warn = (error: unknown) => console.warn('Could not save the match', error)
 
-export function App({ repository }: { repository: MatchRepository }) {
+interface Props {
+  repository: MatchRepository
+  /** How the phones of a party reach each other. */
+  transport: PartyTransport
+}
+
+export function App({ repository, transport }: Props) {
+  const [route, go] = useRoute()
+  const [hosting, setHosting] = useState(false)
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
@@ -77,10 +89,22 @@ export function App({ repository }: { repository: MatchRepository }) {
   return (
     <I18nProvider>
       <CelebrateProvider>
-        {resuming ? null : showHistory && !current ? (
+        {route.screen === 'join' ? (
+          <JoinParty key={route.code} transport={transport} code={route.code} onLeave={() => go({ screen: 'home' })} />
+        ) : hosting ? (
+          <HostLobby transport={transport} initial={last} onLeave={() => setHosting(false)} />
+        ) : resuming ? null : showHistory && !current ? (
           <History repository={repository} onBack={() => setShowHistory(false)} />
         ) : !current ? (
-          <Setup initial={last} onStart={start} onHistory={() => setShowHistory(true)} settings={settings} onSettings={changeSettings} />
+          <Setup
+            initial={last}
+            onStart={start}
+            onHistory={() => setShowHistory(true)}
+            settings={settings}
+            onSettings={changeSettings}
+            onHostParty={() => setHosting(true)}
+            onJoinParty={() => go({ screen: 'join', code: null })}
+          />
         ) : (
           <GameScreen
             key={current.id}

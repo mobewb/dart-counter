@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { createIndexedDbRepository } from './infrastructure/indexeddb-repository'
+import { createAppTransport } from './infrastructure/party/app-transport'
 import { registerServiceWorker } from './infrastructure/service-worker'
 import './ui/styles.css'
 
@@ -9,6 +10,6 @@ registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App repository={createIndexedDbRepository()} />
+    <App repository={createIndexedDbRepository()} transport={createAppTransport()} />
   </StrictMode>,
 )

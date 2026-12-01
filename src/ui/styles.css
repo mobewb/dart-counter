@@ -712,3 +712,17 @@ button.team-badge { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
 }
+
+/* Party: the entries on setup, the host's invite and the lobby's player list. */
+.party-entries { display: flex; flex-wrap: wrap; gap: 8px; }
+.invite { justify-items: center; text-align: center; }
+.qr { width: min(220px, 60vw); aspect-ratio: 1; border-radius: 12px; background: #fff; }
+.room-code { font-family: var(--mono); font-size: 2.2rem; font-weight: 800; letter-spacing: 0.18em; color: var(--accent); }
+.lobby-players { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.lobby-player { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.lobby-player__name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lobby-player__name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-player__status { color: var(--muted); font-size: 0.75rem; }
+.lobby-player__status.is-online { color: var(--accent); }
+.lobby-player__actions { display: flex; flex: none; }
+.lobby-player select { min-width: 0; max-width: 40%; background: rgb(0 0 0 / 0.35); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 8px; font: inherit; }

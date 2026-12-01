@@ -1,0 +1,114 @@
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { browserDefaults, emulate, type Device } from './devices'
+import { test as base } from './test'
+
+/**
+ * Party tests run several phones, each in its own browser context (its own
+ * storage, like a real phone). BroadcastChannel does not cross contexts, so a
+ * bridge relays it: each page's BroadcastChannel is replaced by one that posts
+ * through Playwright, which hands the message to every other page of the
+ * party. The flag also makes the app pick its test transport over PeerJS.
+ */
+
+/** Runs in each page before the app: the test flag and the bridged BroadcastChannel. */
+function bridgedChannel(flag: string) {
+  type Channel = EventTarget & { name: string; id: string }
+  const channels = new Set<Channel>()
+  const relay = (name: string, json: string, from: string) =>
+    (window as unknown as { __partyRelay: (name: string, json: string, from: string) => void }).__partyRelay(name, json, from)
+  ;(window as unknown as Record<string, unknown>)[flag] = true
+  ;(window as unknown as Record<string, unknown>).__partyDeliver = (name: string, json: string, from: string) => {
+    channels.forEach((channel) => {
+      if (channel.name === name && channel.id !== from) channel.dispatchEvent(new MessageEvent('message', { data: JSON.parse(json) }))
+    })
+  }
+  class BridgedChannel extends EventTarget {
+    readonly id = crypto.randomUUID()
+    constructor(readonly name: string) {
+      super()
+      channels.add(this)
+    }
+    postMessage(data: unknown) {
+      if (channels.has(this)) relay(this.name, JSON.stringify(data), this.id)
+    }
+    close() {
+      channels.delete(this)
+    }
+  }
+  ;(window as unknown as Record<string, unknown>).BroadcastChannel = BridgedChannel
+}
+
+/** Must match TEST_TRANSPORT_FLAG in src/infrastructure/party/app-transport.ts. */
+const FLAG = '__dartCounterTestTransport'
+
+/** The phones of one party, linked by the bridge. */
+function partyNetwork(browser: Browser, device: Device, baseURL: string | undefined) {
+  const contexts: BrowserContext[] = []
+  /** Each page's deliveries in order, one after the other. */
+  const queues = new WeakMap<Page, Promise<unknown>>()
+
+  async function link(context: BrowserContext) {
+    contexts.push(context)
+    await context.exposeFunction('__partyRelay', (name: string, json: string, from: string) => {
+      for (const page of contexts.flatMap((c) => c.pages())) {
+        const delivered = (queues.get(page) ?? Promise.resolve())
+          .then(() => page.evaluate(([n, j, f]) => (window as unknown as { __partyDeliver: (n: string, j: string, f: string) => void }).__partyDeliver(n, j, f), [name, json, from] as const))
+          .catch(() => {})
+        queues.set(page, delivered)
+      }
+    })
+    await context.addInitScript(bridgedChannel, FLAG)
+  }
+
+  return {
+    /** Links the test's own context, e.g. the host's phone. */
+    link,
+    /** A new phone of the party, with its own storage. */
+    async phone(): Promise<Page> {
+      const context = await browser.newContext({ ...browserDefaults, ...emulate(device), baseURL })
+      await link(context)
+      return context.newPage()
+    },
+    close: () => Promise.all(contexts.slice(1).map((c) => c.close())),
+  }
+}
+
+/** The test API for party specs: `network` links the test's own page (the host) and opens guests' phones. */
+export const test = base.extend<{ network: ReturnType<typeof partyNetwork> }>({
+  network: async ({ browser, device, context, baseURL }, use) => {
+    const network = partyNetwork(browser, device, baseURL)
+    await network.link(context)
+    await use(network)
+    await network.close()
+  },
+})
+
+/** Hosts a party from setup: returns its room code. */
+export async function hostParty(page: Page, name?: string) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Host a party' }).click()
+  const code = hostLobby(page).code
+  await expect(code).toHaveText(/^[A-Z2-9]{6}$/)
+  if (name !== undefined) await hostLobby(page).adminName.fill(name)
+  return (await code.textContent())!
+}
+
+/** The host's lobby. */
+export function hostLobby(page: Page) {
+  const players = page.getByRole('list', { name: 'Players' })
+  return {
+    code: page.getByRole('status', { name: 'Room code' }),
+    adminName: page.getByRole('textbox', { name: 'Your name' }),
+    players: players.getByRole('listitem'),
+    player: (name: string) => players.getByRole('listitem').filter({ hasText: name }),
+    newPlayer: page.getByRole('textbox', { name: 'New player' }),
+    add: page.getByRole('button', { name: 'Add', exact: true }),
+  }
+}
+
+/** Joins the party `code` from a guest's phone, through the invite link. */
+export async function joinParty(page: Page, code: string, name: string) {
+  await page.goto(`/#/join/${code}`)
+  await page.getByRole('textbox', { name: 'Your name' }).fill(name)
+  await page.getByRole('button', { name: 'Join', exact: true }).click()
+}

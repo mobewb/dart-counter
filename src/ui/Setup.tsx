@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_TEAMS, startMatch } from '../application/match-setup'
-import { modules, type GameModeId, type MatchSetup, type Sides } from '../application/modes'
+import { MAX_TEAMS } from '../application/match-setup'
+import { modules, type MatchSetup, type Sides } from '../application/modes'
 import type { Settings } from '../infrastructure/preferences'
 import { useCelebrate, useTaps } from './celebrate'
 import { useI18n } from './i18n'
 import { Logo } from './Logo'
-import { ModePicker } from './ModePicker'
 import { registry } from './registry'
-import { SegControl } from './SegControl'
+import { GameSettingsCards, Stepper, Toggle, useGameSettings } from './setup-controls'
 
 interface Props {
   initial?: MatchSetup
@@ -15,9 +14,11 @@ interface Props {
   onHistory: () => void
   settings: Settings
   onSettings: (settings: Settings) => void
+  /** Opens the host lobby of a new party. */
+  onHostParty: () => void
+  /** Opens the join screen, to type a room code. */
+  onJoinParty: () => void
 }
-
-const SCORES = [301, 501, 701]
 
 /** Default team for a new player: alternate between team 1 and team 2. */
 const defaultTeam = (player: number) => player % 2
@@ -29,30 +30,6 @@ function assignmentOf(teams: Sides | undefined, count: number): number[] {
     return team >= 0 ? team : defaultTeam(player)
   })
 }
-
-interface StepperProps {
-  /** The setting's name for screen readers, e.g. "Players". */
-  label: string
-  value: number
-  min: number
-  max: number
-  step?: number
-  format?: (v: number) => string
-  onChange: (v: number) => void
-}
-
-function Stepper({ label, value, min, max, step = 1, format = String, onChange }: StepperProps) {
-  const { t } = useI18n()
-  return (
-    <div className="stepper" role="group" aria-label={label}>
-      <button onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label={`${label}, ${t('decrease')}`}>−</button>
-      <output aria-live="polite">{format(value)}</output>
-      <button onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label={`${label}, ${t('increase')}`}>+</button>
-    </div>
-  )
-}
-
-const DEFAULT_MAX_ROUNDS = 20
 
 /** The setup's two forms, shown one after the other. */
 type Step = 'game' | 'players'
@@ -83,29 +60,10 @@ const isGhost = (name: string) => /^(ghost|boo|fant[oô]me)$/i.test(name.trim())
 /** Between midnight and 5 am, when only darts players are still up. */
 const lateNight = () => new Date().getHours() < 5
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="toggle">
-      <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <i />
-    </label>
-  )
-}
-
-export function Setup({ initial, onStart, onHistory, settings, onSettings }: Props) {
+export function Setup({ initial, onStart, onHistory, settings, onSettings, onHostParty, onJoinParty }: Props) {
   const { t, lang, setLang } = useI18n()
-  const x01 = initial?.mode === 'x01' ? initial.config : undefined
-  const killer = initial?.mode === 'killer' ? initial.config : undefined
-  const [kind, setKind] = useState<GameModeId>(initial?.mode ?? 'x01')
-  const [startScore, setStartScore] = useState(x01?.startScore ?? 501)
-  const [doubleIn, setDoubleIn] = useState(x01?.doubleIn ?? false)
-  const [doubleOut, setDoubleOut] = useState(x01?.doubleOut ?? true)
-  const [legs, setLegs] = useState(x01?.legsToWinSet ?? 3)
-  const [sets, setSets] = useState(x01?.setsToWinMatch ?? 1)
-  const [lives, setLives] = useState(killer?.lives ?? 3)
-  // 0 is no limit. Restored from the last match, where only X01 used to have one; 20 on a first visit.
-  const [maxRounds, setMaxRounds] = useState(initial?.config.maxRounds ?? (initial && !x01 ? 0 : DEFAULT_MAX_ROUNDS))
+  const game = useGameSettings(initial)
+  const { kind, startScore } = game
   const [names, setNames] = useState(initial?.names ?? ['', ''])
   const [teamPlay, setTeamPlay] = useState(Boolean(initial?.teams))
   const [teams, setTeams] = useState(() => assignmentOf(initial?.teams, names.length))
@@ -157,8 +115,6 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
     if (starter >= sideCount) setStarter(0)
   }, [starter, sideCount])
 
-  const { hint, limitHint } = registry[kind]
-
   const { findEgg, confetti } = useCelebrate()
   const drawStarter = () => setStarter(Math.floor(Math.random() * sideCount))
 
@@ -179,14 +135,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
   useEffect(() => void (night && findEgg('night')), [night, findEgg])
 
   const start = () => {
-    const finalNames = names.map((_, i) => displayName(i))
-    const rules = { startScore, doubleIn, doubleOut, legsToWinSet: legs, setsToWinMatch: sets }
-    const common = { names: finalNames, teams: teamMode ? teams : undefined, starter: startingSide, maxRounds }
-    onStart(startMatch(
-      kind === 'x01' ? { mode: kind, options: rules, ...common }
-        : kind === 'killer' ? { mode: kind, options: { lives }, ...common }
-          : { mode: kind, options: {}, ...common },
-    ))
+    onStart(game.start({ names: names.map((_, i) => displayName(i)), teams: teamMode ? teams : undefined, starter: startingSide }))
   }
 
   if (step === 'players') {
@@ -266,57 +215,21 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings }: Pro
         <p>{t(night ? 'nightTagline' : 'tagline')}</p>
       </header>
 
-      <section className="card">
-        <h2>{t('game')}</h2>
-        <ModePicker value={kind} onChange={setKind} defaultOpen={!initial && !modeSettled} />
-        {hint && <p className="hint">{t(hint)}</p>}
-      </section>
-
-      {kind === 'x01' && (
-        <section className="card">
-          <h2>{t('startScore')}</h2>
-          <SegControl label={t('startScore')} options={SCORES.map((s) => ({ value: s, label: String(s) }))} value={startScore} onChange={setStartScore} />
-        </section>
-      )}
-
-      {kind === 'x01' && (
-        <section className="card">
-          <h2>{t('rules')}</h2>
-          <Toggle label={t('doubleIn')} checked={doubleIn} onChange={setDoubleIn} />
-          <Toggle label={t('doubleOut')} checked={doubleOut} onChange={setDoubleOut} />
-          <div className="card__row">
-            <span>{t('legsToWin')}</span>
-            <Stepper label={t('legsToWin')} value={legs} min={1} max={11} onChange={setLegs} />
-          </div>
-          <div className="card__row">
-            <span>{t('setsToWin')}</span>
-            <Stepper label={t('setsToWin')} value={sets} min={1} max={7} onChange={setSets} />
-          </div>
-        </section>
-      )}
-
-      {kind === 'killer' && (
-        <section className="card">
-          <h2>{t('rules')}</h2>
-          <div className="card__row">
-            <span>{t('lives')}</span>
-            <Stepper label={t('lives')} value={lives} min={1} max={5} onChange={setLives} />
-          </div>
-        </section>
-      )}
-
-      <section className="card">
-        <div className="card__row">
-          <h2>{t('maxRounds')}</h2>
-          <Stepper label={t('maxRounds')} value={maxRounds} min={0} max={50} step={5} format={(v) => (v === 0 ? t('off') : String(v))} onChange={setMaxRounds} />
-        </div>
-        {maxRounds > 0 && <p className="hint">{t(limitHint)}</p>}
-      </section>
+      <GameSettingsCards settings={game} pickerOpen={!initial && !modeSettled} />
 
       <section className="card">
         <h2>{t('sound')}</h2>
         <Toggle label={t('callerVoice')} checked={settings.caller} onChange={(caller) => onSettings({ ...settings, caller })} />
         <Toggle label={t('vibration')} checked={settings.haptics} onChange={(haptics) => onSettings({ ...settings, haptics })} />
+      </section>
+
+      <section className="card">
+        <h2>{t('party')}</h2>
+        <p className="hint">{t('partyHint')}</p>
+        <div className="party-entries">
+          <button className="draw-btn" onClick={onHostParty}>{t('hostParty')}</button>
+          <button className="draw-btn" onClick={onJoinParty}>{t('joinParty')}</button>
+        </div>
       </section>
 
       <button className="cta" onClick={() => goTo('players')}>{t('nextPlayers')} →</button>
