@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest'
+// The in-memory transport and storage are the ports' test doubles, as fake-indexeddb is the repository's.
+import { createLocalPartyStore } from '../../infrastructure/party/local-party-store'
+import { createMemoryTransport } from '../../infrastructure/party/memory-transport'
+import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repository'
+import { newCurrentMatch } from '../match-persistence'
+import { startMatch } from '../match-setup'
+import { guestParty } from './guest'
+import { hostMatch, reopenHostedMatch } from './hosting'
+
+function memoryRepository(): MatchRepository {
+  let current: CurrentMatch | undefined
+  const history = new Map<string, FinishedMatch>()
+  return {
+    loadCurrent: async () => current,
+    saveCurrent: async (match) => void (current = match),
+    clearCurrent: async () => void (current = undefined),
+    saveFinished: async (match) => void history.set(match.id, match),
+    removeFinished: async (id) => void history.delete(id),
+    listFinished: async () => [...history.values()],
+  }
+}
+
+function memoryStorage() {
+  const data = new Map<string, string>()
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) }
+}
+
+/** Lets every message in flight arrive. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const CODE = 'ABC234'
+const clock = startMatch({ mode: 'clock', names: ['Ann', 'Bob'], options: {} })
+
+/** Max hosts a match between Ann and Bob, each on their own phone; the host's page may then reload. */
+async function hostedMatch() {
+  const transport = createMemoryTransport()
+  const repository = memoryRepository()
+  const store = createLocalPartyStore(memoryStorage())
+  const current = newCurrentMatch(clock, 0, 'm1')
+  const link = await transport.host(CODE)
+  const party = hostMatch(link, store, { repository, current, bindings: { 'token-Ann': 0, 'token-Bob': 1 }, admin: 'Max' })
+  const join = async (name: string) => {
+    const guest = guestParty(await transport.join(CODE), { name, token: `token-${name}` })
+    await settle()
+    return guest
+  }
+  /** The host's page goes, and the app opens again: the saved party, under the same room code. */
+  const reload = async () => {
+    link.close()
+    return reopenHostedMatch(transport, store, { repository, current })
+  }
+  return { party, store, join, reload }
+}
+
+describe('a hosted match over a reload', () => {
+  it('comes back under the same code, with each guest\'s phone given back its player', async () => {
+    const { join, reload } = await hostedMatch()
+    const reopened = await reload()
+    expect(reopened?.admin).toBe('Max')
+    expect(reopened?.party.getState().bindings).toEqual({ 'token-Ann': 0, 'token-Bob': 1 })
+    expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 0 })
+  })
+
+  it('is not reopened once the party ended', async () => {
+    const { store, reload } = await hostedMatch()
+    store.clearHosted()
+    expect(await reload()).toBeNull()
+  })
+
+  it('goes on alone when the room cannot be opened again', async () => {
+    const { store } = await hostedMatch()
+    const unreachable = { host: vi.fn(() => Promise.reject(new Error('unreachable'))), join: vi.fn() }
+    expect(await reopenHostedMatch(unreachable, store, { repository: memoryRepository(), current: newCurrentMatch(clock, 0, 'm1') })).toBeNull()
+    expect(store.hosted()).toBeUndefined()
+  })
+})

@@ -6,19 +6,19 @@ import { leaveMatch, newCurrentMatch, resumeMatch, saveProgress } from './applic
 import type { CurrentMatch, MatchRepository } from './application/match-repository'
 import { rematch as dealRematch } from './application/match-setup'
 import type { MatchSetup } from './application/modes'
-import { hostParty, type HostParty } from './application/party/host'
-import { openRoom } from './application/party/room-code'
+import { reopenHostedMatch, type HostedMatch } from './application/party/hosting'
+import type { PartyStore } from './application/party/party-store'
 import type { PartyTransport } from './application/party/transport'
 import { requestPersistentStorage } from './infrastructure/persistent-storage'
-import { clearHostedParty, loadHostedParty, loadLastSetup, loadSettings, saveHostedParty, saveLastSetup, saveSettings, type Settings } from './infrastructure/preferences'
+import { loadLastSetup, loadSettings, saveLastSetup, saveSettings, type Settings } from './infrastructure/preferences'
 import { CelebrateProvider } from './ui/celebrate'
 import { GameScreen } from './ui/GameScreen'
 import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
-import { hostLobby } from './application/party/lobby'
-import { HostLobby, type PartyStart, type Reopened } from './ui/party/HostLobby'
+import { HostLobby, type PartyStart } from './ui/party/HostLobby'
 import { JoinParty } from './ui/party/JoinParty'
 import { HostMatch } from './ui/party/PartyMatch'
+import { useHostedParty } from './ui/party/use-hosted-party'
 import { useRoute } from './ui/route'
 import { Setup } from './ui/Setup'
 
@@ -29,9 +29,11 @@ interface Props {
   repository: MatchRepository
   /** How the phones of a party reach each other. */
   transport: PartyTransport
+  /** What this phone keeps of parties over reloads. */
+  partyStore: PartyStore
 }
 
-export function App({ repository, transport }: Props) {
+export function App({ repository, transport, partyStore }: Props) {
   const [route, go] = useRoute()
   /** The room this phone joined by typing its code: the code then put in the address bar keeps the same join screen. */
   const [typedRoom, setTypedRoom] = useState<string | null>(null)
@@ -45,14 +47,8 @@ export function App({ repository, transport }: Props) {
     setTypedRoom(null)
     go({ screen: 'home' })
   }
-  // Back to the lobby this phone hosted before a reload.
-  const [hosting, setHosting] = useState(() => loadHostedParty()?.phase === 'lobby')
-  /** The party this phone hosts, once its match started. */
-  const [party, setParty] = useState<HostParty | null>(null)
-  /** The admin's own player's name in the party, if they play. */
-  const [partyAdmin, setPartyAdmin] = useState<string | null>(null)
-  /** The party's lobby, back after a match. */
-  const [reopened, setReopened] = useState<Reopened | null>(null)
+  const hosted = useHostedParty(repository, partyStore)
+  const { resume } = hosted
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
@@ -66,35 +62,22 @@ export function App({ repository, transport }: Props) {
   // Pick up the match in progress after a refresh; a party's, under the same room code, so its links keep working.
   useEffect(() => {
     let active = true
-    let reopened: HostParty | undefined
-    const reopen = async (match: CurrentMatch) => {
-      const hosted = loadHostedParty()
-      if (hosted?.phase !== 'match' || hosted.matchId !== match.id) return
-      try {
-        const link = await openRoom(transport, { reclaim: hosted.code })
-        if (!active) return link.close()
-        reopened = hostParty(link, { repository, current: match, bindings: hosted.bindings })
-        setParty(reopened)
-        setPartyAdmin(hosted.admin)
-      } catch (error) {
-        // The room is lost: the match goes on, on this phone alone.
-        console.warn('Could not reopen the party', error)
-        clearHostedParty()
-      }
-    }
+    let reopened: HostedMatch | null = null
     resumeMatch(repository)
       .then(async (match) => {
         if (!active || !match) return
-        await reopen(match)
-        if (active) setCurrent(match)
+        reopened = await reopenHostedMatch(transport, partyStore, { repository, current: match })
+        if (!active) return reopened?.party.close()
+        resume(reopened)
+        setCurrent(match)
       })
       .catch(warn)
       .finally(() => active && setResuming(false))
     return () => {
       active = false
-      reopened?.close()
+      reopened?.party.close()
     }
-  }, [repository, transport])
+  }, [repository, transport, partyStore, resume])
 
   // The history before the match being played, to tell what it unlocks.
   const [past, setPast] = useState<Played[]>()
@@ -120,31 +103,10 @@ export function App({ repository, transport }: Props) {
   }
 
   // The host's phone keeps the match as on a single device; the party sends it to the guests.
-  const startParty = ({ setup, link, guests, bindings, admin }: PartyStart) => {
-    const match = start(setup)
-    setParty(hostParty(link, { repository, current: match, bindings, guests }))
-    saveHostedParty({ code: link.code, phase: 'match', matchId: match.id, bindings, admin })
-    setPartyAdmin(admin)
-    setReopened(null)
-    setHosting(false)
-  }
-
-  // A rematch, or the admin ending the match: the party goes back to its lobby, where new guests can join.
+  const startParty = (party: PartyStart) => hosted.start(party, start(party.setup))
   const partyToLobby = () => {
-    if (!party) return
-    const { match, bindings } = party.getState()
-    const { link, guests } = party.toLobby()
-    const lobby = hostLobby(link, { admin: partyAdmin, roster: { names: match.setup.names, bindings, guests } })
-    setReopened({ lobby, admin: partyAdmin })
-    setHosting(true)
-    setParty(null)
+    hosted.toLobby()
     exit()
-  }
-  const leaveLobby = () => {
-    reopened?.lobby.close()
-    setReopened(null)
-    clearHostedParty()
-    setHosting(false)
   }
 
   const record = useCallback(
@@ -161,9 +123,7 @@ export function App({ repository, transport }: Props) {
     setCurrent(null)
   }
   const endParty = () => {
-    party?.close()
-    clearHostedParty()
-    setParty(null)
+    hosted.end()
     exit()
   }
 
@@ -171,11 +131,11 @@ export function App({ repository, transport }: Props) {
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
-          <JoinParty key={joinKey} transport={transport} repository={repository} code={route.code} onJoined={joined} onLeave={leaveJoin} />
-        ) : party && current ? (
-          <HostMatch key={current.id} party={party} past={past} settings={settings} admin={partyAdmin} onLobby={partyToLobby} onExit={endParty} />
-        ) : hosting ? (
-          <HostLobby transport={transport} initial={last} reopened={reopened ?? undefined} onStart={startParty} onLeave={leaveLobby} />
+          <JoinParty key={joinKey} transport={transport} repository={repository} store={partyStore} code={route.code} onJoined={joined} onLeave={leaveJoin} />
+        ) : hosted.match && current ? (
+          <HostMatch key={current.id} party={hosted.match.party} past={past} settings={settings} admin={hosted.match.admin} onLobby={partyToLobby} onExit={endParty} />
+        ) : hosted.hosting ? (
+          <HostLobby transport={transport} store={partyStore} initial={last} reopened={hosted.reopened ?? undefined} onStart={startParty} onLeave={hosted.leaveLobby} />
         ) : resuming ? null : showHistory && !current ? (
           <History repository={repository} onBack={() => setShowHistory(false)} />
         ) : !current ? (
@@ -185,7 +145,7 @@ export function App({ repository, transport }: Props) {
             onHistory={() => setShowHistory(true)}
             settings={settings}
             onSettings={changeSettings}
-            onHostParty={() => setHosting(true)}
+            onHostParty={hosted.host}
             onJoinParty={() => go({ screen: 'join', code: null })}
           />
         ) : (

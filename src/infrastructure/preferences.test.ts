@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
-import type { HostedParty } from '../application/party/hosted'
+import type { HostedParty } from '../application/party/party-store'
 import { clearHostedParty, clearJoinedParty, DEFAULT_SETTINGS, loadEggs, loadHostedParty, loadJoinedParty, loadPartyNames, loadPartySound, partyToken, rememberPartyName, saveHostedParty, saveJoinedParty, savePartySound, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
 
 function memoryStore() {

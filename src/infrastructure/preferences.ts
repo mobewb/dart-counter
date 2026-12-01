@@ -1,18 +1,18 @@
 import { parseSetup, type MatchSetup } from '../application/modes'
 import type { Bindings } from '../application/party/bindings'
-import type { HostedParty } from '../application/party/hosted'
+import type { HostedParty, JoinedParty } from '../application/party/party-store'
 import type { LobbyPlayer } from '../application/party/lobby'
 import { STORAGE_NAME } from './storage-name'
 
 /** Small per-device preferences, kept in localStorage. */
-type KeyValueStore = Pick<Storage, 'getItem' | 'setItem'>
+export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem'>
 
 const LANG = `${STORAGE_NAME}:lang`
 const LAST_SETUP = `${STORAGE_NAME}:last-setup`
 const SETTINGS = `${STORAGE_NAME}:settings`
 
 /** localStorage, or undefined where it is blocked (some private modes). */
-function defaultStore(): KeyValueStore | undefined {
+export function defaultStore(): KeyValueStore | undefined {
   try {
     return globalThis.localStorage
   } catch {
@@ -163,12 +163,6 @@ export function saveHostedParty(party: HostedParty, store = defaultStore()): voi
 
 export function clearHostedParty(store = defaultStore()): void {
   write(store, HOSTED_PARTY, 'null')
-}
-
-/** The party this phone joined as a guest, and under which name: opening it again joins it straight away. */
-export interface JoinedParty {
-  code: string
-  name: string
 }
 
 export function loadJoinedParty(store = defaultStore()): JoinedParty | undefined {

@@ -5,8 +5,9 @@ import type { MatchRepository } from '../../application/match-repository'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { HostParty } from '../../application/party/host'
 import { mayThrow, mayUndo } from '../../application/party/intents'
+import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
-import { loadPartySound, savePartySound, type Settings } from '../../infrastructure/preferences'
+import type { Settings } from '../../infrastructure/preferences'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
@@ -149,6 +150,8 @@ interface GuestProps {
   guest: GuestParty
   /** This phone's history: the guest's party matches are kept there (see guestParty). */
   repository: MatchRepository
+  /** Where this phone remembers its sound choice. */
+  store: PartyStore
   state: GuestPartyState & { match: NonNullable<GuestPartyState['match']> }
   onLeave: () => void
 }
@@ -159,13 +162,13 @@ interface GuestProps {
  * caller stays quiet unless turned on on this phone, which remembers it. Only
  * what the guest's own player unlocks is shown.
  */
-export function GuestMatch({ guest, repository, state, onLeave }: GuestProps) {
+export function GuestMatch({ guest, repository, store, state, onLeave }: GuestProps) {
   const { t } = useI18n()
   const { match, matchId, you } = state
-  const [sound, setSound] = useState(loadPartySound)
+  const [sound, setSound] = useState(store.sound)
   const toggleSound = () => {
     setSound(!sound)
-    savePartySound(!sound)
+    store.saveSound(!sound)
   }
   const past = usePast(repository, matchId)
   // While the host is away, nothing this phone enters would count.
