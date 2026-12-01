@@ -257,7 +257,7 @@ describe('removing a player mid-match', () => {
     await join('Ann')
     host.removePlayer(0)
     const { match, bindings, removed } = host.getState()
-    const lobby = hostLobby(host.toLobby().link, { admin: null, roster: { names: match.setup.names, bindings, guests: new Map() }, removed })
+    const lobby = hostLobby(host.toLobby().link, { admin: null, roster: { names: match.setup.names, bindings }, removed })
     const back = await join('Ann')
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
     expect(lobby.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
@@ -291,7 +291,7 @@ describe('a rematch through the lobby', () => {
     await settle()
 
     const { link, guests } = host.toLobby()
-    const lobby = hostLobby(link, { admin: null, roster: { names: host.getState().match.setup.names, bindings: host.getState().bindings, guests } })
+    const lobby = hostLobby(link, { admin: null, roster: { names: host.getState().match.setup.names, bindings: host.getState().bindings }, guests })
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'joined', match: null, you: 0 })
     expect(zoe.getState()).toMatchObject({ status: 'joined', match: null, you: 2 })
@@ -314,7 +314,7 @@ describe('a rematch through the lobby', () => {
     const transport = createMemoryTransport()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
     const host = hostPartyMatch(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1') })
-    const lobby = hostLobby(host.toLobby().link, { admin: 'Max', roster: { names: setup.names, bindings: {}, guests: new Map() } })
+    const lobby = hostLobby(host.toLobby().link, { admin: 'Max', roster: { names: setup.names, bindings: {} } })
     expect(lobby.getState().players).toEqual([
       { name: 'Max', device: 'host', online: true },
       { name: 'Ann', device: null, online: false },

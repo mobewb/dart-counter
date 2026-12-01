@@ -54,11 +54,13 @@ function savedSeats({ players, bindings }: SavedLobby): Seat[] {
   })
 }
 
-/** What the lobby hands over to the match when it starts. */
+/** The guests' phones joined, by connection, with the player token each joined with. */
+export type JoinedPhones = ReadonlyMap<PeerId, string>
+
+/** What the lobby hands over to the match when it starts, and the match back to the lobby after it. */
 export interface Handover {
   link: HostLink
-  /** The guests' phones joined, by connection, with the player token each joined with. */
-  guests: ReadonlyMap<PeerId, string>
+  guests: JoinedPhones
   /** The phones the admin removed so far: they stay out. */
   removed: Removed
 }
@@ -77,9 +79,8 @@ const guestHolder = (token: string): Holder => ({ device: 'guest', token })
 const tokenAt = ({ holder }: Seat): string | null => (holder?.device === 'guest' ? holder.token : null)
 const isAdmin = ({ holder }: Seat) => holder?.device === 'host'
 
-/** The party a lobby opens again with, after a match (see PartyMatchHost.toLobby). */
-export interface Roster extends Handover {
-  /** The match's players, in order. */
+/** The players of a party's match, in order, with their bindings: what the lobby opens again with after a match. */
+export interface Roster {
   names: readonly string[]
   /** Which player each guest's phone played as. */
   bindings: Bindings
@@ -88,18 +89,20 @@ export interface Roster extends Handover {
 interface LobbyOptions {
   /** The admin's name if they play, else null. */
   admin: string | null
-  /** The party of the match just played: its players and guests' phones are kept. */
-  roster?: Omit<Roster, 'link' | 'removed'>
+  /** The players of the match just played: they are kept. */
+  roster?: Roster
+  /** The guests' phones still connected after the match (see PartyMatchHost.toLobby): they get the lobby straight away. */
+  guests?: JoinedPhones
   /** The lobby the host had before a reload; the guests' phones join again with their tokens. */
   restore?: SavedLobby
   /** The phones the admin removed earlier in the party (see HostLobbyState.removed). */
   removed?: Removed
 }
 
-/** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
 const guestOrHost = (token: string | null, admin: boolean): Holder => (token !== null ? guestHolder(token) : admin ? HOST : null)
 
-function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests' | 'removed'>, admin: string | null): Seat[] {
+/** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
+function seatsOf({ names, bindings }: Roster, admin: string | null): Seat[] {
   return names.map((name, player) => ({
     name,
     holder: guestOrHost(tokenOf(bindings, player), admin !== null && sameName(name, admin)),
@@ -111,10 +114,10 @@ function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests' | 'removed'
  * party), and every phone gets the player list after each change. With
  * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin, roster, restore, removed: removedBefore = restore?.removed ?? {} }: LobbyOptions): PartyLobby {
+export function hostLobby(link: HostLink, { admin, roster, guests, restore, removed: removedBefore = restore?.removed ?? {} }: LobbyOptions): PartyLobby {
   let seats: Seat[] = restore ? savedSeats(restore) : roster ? seatsOf(roster, admin) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
-  const peers = new Map<PeerId, string>(roster?.guests)
+  const peers = new Map<PeerId, string>(guests)
   let removed = removedBefore
   const listeners = createListeners()
   let released = false

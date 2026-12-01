@@ -1,10 +1,10 @@
 import type { CurrentMatch, MatchRepository } from '../match-repository'
 import type { Bindings, Removed } from './bindings'
 import { hostPartyMatch, type PartyMatchHost, type PartyMatchHostState } from './host'
-import { hostLobby, type PartyLobby, type SavedLobby } from './lobby'
+import { hostLobby, type JoinedPhones, type PartyLobby, type SavedLobby } from './lobby'
 import type { HostedParty, PartyStore } from './party-store'
 import { openRoom } from './room-code'
-import type { HostLink, PartyTransport, PeerId } from './transport'
+import type { HostLink, PartyTransport } from './transport'
 
 /*
  * The party a phone hosts, over reloads: its lobby or its match is kept in
@@ -51,7 +51,7 @@ export function hostedLobby(link: HostLink, store: PartyStore, options: Paramete
 export function backToLobby(party: PartyMatchHost, store: PartyStore, admin: string | null): PartyLobby {
   const { match, bindings } = party.getState()
   const { link, guests, removed } = party.toLobby()
-  return hostedLobby(link, store, { admin, roster: { names: match.setup.names, bindings, guests }, removed })
+  return hostedLobby(link, store, { admin, roster: { names: match.setup.names, bindings }, guests, removed })
 }
 
 /** A party's match on the host's phone, and the admin's own player's name, if they play. */
@@ -64,7 +64,7 @@ interface MatchOptions {
   repository: MatchRepository
   current: CurrentMatch
   bindings: Bindings
-  guests?: ReadonlyMap<PeerId, string>
+  guests?: JoinedPhones
   removed?: Removed
   admin: string | null
 }

@@ -4,7 +4,7 @@ import type { CurrentMatch, MatchRepository } from '../match-repository'
 import { saveProgress } from '../match-persistence'
 import { toMatchSetup } from '../modes'
 import { isBound, sameName, type Bindings, type Removed } from './bindings'
-import type { Handover } from './lobby'
+import type { Handover, JoinedPhones } from './lobby'
 import { mayThrow, mayUndo } from './intents'
 import type { GuestMessage, PartyPlayer, PartySnapshot, PlayerDevice, RejectReason } from './protocol'
 import { createListeners, onGuestMessages, replyOver } from './service'
@@ -53,7 +53,7 @@ interface Options {
   /** The admin's own player's name, if they play: their darts are entered on the host. */
   admin?: string | null
   /** Guests' phones already connected, by the player token they joined with: the lobby's, handed over (see PartyLobby.release). */
-  guests?: ReadonlyMap<PeerId, string>
+  guests?: JoinedPhones
   /** The phones the admin removed earlier in the party (see PartyMatchHostState.removed). */
   removed?: Removed
   now?: () => number
