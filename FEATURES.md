@@ -307,6 +307,10 @@ src/
     ├── modes/three21/         Score cards, bounce and knock-back banners
     ├── use-match.ts           Holds the match in React state
     ├── Setup.tsx              Game mode selection and options
+    ├── setup-controls.tsx     Game settings cards, toggles and steppers shared by setup and the party lobby
+    ├── route.ts               The app's hash routes: the invite link to join a party
+    ├── wake-lock.ts           Keeps the screen awake (X01, the party's host)
+    ├── party/                 Party screens: host lobby, join, host and guest match screens, QR code, the hosted party's hook, player status
     ├── Dartboard.tsx, Keypad.tsx, dartLabel.ts, i18n.tsx, styles.css
 ```
 
