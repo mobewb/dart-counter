@@ -6,7 +6,7 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
-import { hostedLobby, hostMatch, openLobbyRoom, reopenHostedMatch } from './hosting'
+import { endHostedParty, hostedLobby, hostMatch, hostsSavedLobby, openLobbyRoom, reopenHostedMatch } from './hosting'
 
 function memoryRepository(): MatchRepository {
   let current: CurrentMatch | undefined
@@ -71,9 +71,12 @@ describe('a hosted match over a reload', () => {
     expect((await join('Bob')).getState().you).toBe(1)
   })
 
-  it('is not reopened once the party ended', async () => {
-    const { store, reload } = await hostedMatch()
-    store.clearHosted()
+  it('is not reopened once the admin ended the party, which every guest is told', async () => {
+    const { party, store, join, reload } = await hostedMatch()
+    const ann = await join('Ann')
+    endHostedParty(party, store)
+    await settle()
+    expect(ann.getState().status).toBe('ended')
     expect(await reload()).toBeNull()
   })
 
@@ -104,5 +107,16 @@ describe('a hosted lobby over a reload', () => {
     await settle()
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
     expect(after.getState().players.map((p) => p.name)).toEqual(['Max'])
+  })
+
+  it('is opened again until the admin leaves it, ending the party', async () => {
+    const transport = createMemoryTransport()
+    const store = createLocalPartyStore(memoryStorage())
+    expect(hostsSavedLobby(store)).toBe(false)
+    const { link } = await openLobbyRoom(transport, store)
+    const lobby = hostedLobby(link, store, { admin: 'Max' })
+    expect(hostsSavedLobby(store)).toBe(true)
+    endHostedParty(lobby, store)
+    expect(hostsSavedLobby(store)).toBe(false)
   })
 })

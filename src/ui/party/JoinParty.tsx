@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
+import { leaveJoinedParty, rememberJoinedParty, rejoinName } from '../../application/party/joining'
 import { readRoomCode } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
 import type { MatchRepository } from '../../application/match-repository'
@@ -31,13 +32,10 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
   const { t } = useI18n()
   const [typedCode, setTypedCode] = useState('')
   const [remembered] = useState(store.names)
-  const [rejoin] = useState(() => {
-    const joined = store.joined()
-    return joined && joined.code === code ? joined.name : undefined
-  })
+  const [rejoin] = useState(() => rejoinName(store, code))
   const [name, setName] = useState(() => rejoin ?? remembered[0] ?? '')
   const onLeave = () => {
-    store.clearJoined()
+    leaveJoinedParty(store)
     leave()
   }
   const [badCode, setBadCode] = useState(false)
@@ -58,8 +56,9 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
       const link = await transport.join(room)
       // If the host goes away, the guest waits and joins again once it is back.
       const reconnect = () => transport.join(room)
-      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: store.token(), repository, reconnect }) })
-      store.saveJoined({ code: room, name: as })
+      const joined = guestParty(link, { name: as, token: store.token(), repository, reconnect })
+      rememberJoinedParty(joined, store, { code: room, name: as })
+      setConnection({ status: 'connected', guest: joined })
       onJoined(room)
     } catch {
       setConnection({ status: 'unreachable' })
@@ -144,9 +143,6 @@ interface FollowingProps {
 function Following({ guest, repository, store, name, onName, onJoin, onLeave }: FollowingProps) {
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
   const { match } = state
-  // Out of the party for good: opening the link again starts from the join form.
-  const over = state.status === 'removed' || state.status === 'ended'
-  useEffect(() => void (over && store.clearJoined()), [over, store])
   if ((state.status === 'joined' || state.status === 'waitingForHost') && match) return <GuestMatch guest={guest} repository={repository} store={store} state={{ ...state, match }} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>

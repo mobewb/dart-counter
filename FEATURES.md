@@ -286,7 +286,7 @@ src/
 │   ├── match-repository.ts    MatchRepository port: current match and history
 │   ├── match-persistence.ts   saveProgress, resumeMatch, leaveMatch
 │   ├── history.ts             Player records across the match history
-│   ├── party/                 Party mode: transport and party-store ports, protocol, intents, lobby, host and guest services, hosting over reloads, room codes (ADR-007)
+│   ├── party/                 Party mode: transport and party-store ports, protocol, intents, lobby, host and guest services, hosting and joining over reloads, room codes (ADR-007)
 │   ├── winning-darts.ts       The darts that would win now, for the aim highlight
 │   ├── achievements.ts        Achievements earned per player, from the match history
 │   └── caller.ts              What a darts caller can announce, and its mood

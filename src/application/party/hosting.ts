@@ -20,6 +20,15 @@ export function savedLobby(store: PartyStore): (SavedLobby & { code: string }) |
   return hosted?.phase === 'lobby' ? hosted : undefined
 }
 
+/** Whether this phone hosted a lobby before a reload: the app goes back to it. */
+export const hostsSavedLobby = (store: PartyStore): boolean => savedLobby(store) !== undefined
+
+/** The admin ends the party, from its lobby or its match: every guest is told, and this phone forgets it. */
+export function endHostedParty(party: Pick<PartyLobby, 'close'> | undefined, store: PartyStore) {
+  party?.close()
+  store.clearHosted()
+}
+
 /** Opens the lobby's room: the one this phone hosted before a reload, with the lobby it had, or a fresh one. */
 export async function openLobbyRoom(transport: PartyTransport, store: PartyStore): Promise<{ link: HostLink; restore?: SavedLobby }> {
   const restore = savedLobby(store)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CurrentMatch, MatchRepository } from '../../application/match-repository'
-import { backToLobby, hostMatch, type HostedMatch } from '../../application/party/hosting'
+import { backToLobby, endHostedParty, hostMatch, hostsSavedLobby, type HostedMatch } from '../../application/party/hosting'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyStart, Reopened } from './HostLobby'
 
@@ -11,7 +11,7 @@ import type { PartyStart, Reopened } from './HostLobby'
  */
 export function useHostedParty(repository: MatchRepository, store: PartyStore) {
   // Back to the lobby this phone hosted before a reload.
-  const [hosting, setHosting] = useState(() => store.hosted()?.phase === 'lobby')
+  const [hosting, setHosting] = useState(() => hostsSavedLobby(store))
   /** The party's match, once started. */
   const [match, setMatch] = useState<HostedMatch | null>(null)
   /** The party's lobby, back after a match. */
@@ -41,15 +41,13 @@ export function useHostedParty(repository: MatchRepository, store: PartyStore) {
     },
     /** The admin leaves the lobby: the party ends. */
     leaveLobby() {
-      reopened?.lobby.close()
+      endHostedParty(reopened?.lobby, store)
       setReopened(null)
-      store.clearHosted()
       setHosting(false)
     },
     /** The admin ends the party from its match. */
     end() {
-      match?.party.close()
-      store.clearHosted()
+      endHostedParty(match?.party, store)
       setMatch(null)
     },
   }
