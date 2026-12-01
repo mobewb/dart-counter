@@ -16,6 +16,7 @@ import { registry } from './registry'
 import { SegControl } from './SegControl'
 import { useCaller } from './use-caller'
 import { useMatch } from './use-match'
+import { useWakeLock } from './wake-lock'
 
 /** What the match screen shows around the match, whoever holds it. */
 interface ScreenProps {
@@ -58,15 +59,6 @@ export interface MatchScreenProps<K extends GameModeId> extends ScreenProps {
   exit?: ExitCopy
   /** A party's line about this phone, in the turn: "Your turn", spectator, sound… */
   status?: ReactNode
-}
-
-function useWakeLock(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return
-    let lock: WakeLockSentinel | null = null
-    navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {})
-    return () => void lock?.release().catch(() => {})
-  }, [enabled])
 }
 
 /** Highlights worth confetti, not just a toast. */

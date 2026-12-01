@@ -42,6 +42,15 @@ export interface HostLobby {
   close(): void
 }
 
+/** What a host keeps of its lobby to open it again after a reload. */
+export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings'>
+
+/** The lobby's seats as they were before a reload; the guests' phones join again with their tokens. */
+function seatsOf({ players, bindings }: SavedLobby): Seat[] {
+  const tokenOf = (player: number) => Object.entries(bindings).find(([, bound]) => bound === player)?.[0] ?? null
+  return players.map(({ name, device }, player) => ({ name, holder: device === 'host' ? HOST : device === 'guest' ? tokenOf(player) : null }))
+}
+
 /** What the lobby hands over to the match when it starts. */
 export interface Handover {
   link: HostLink
@@ -61,10 +70,11 @@ const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.tr
 
 /**
  * Runs the lobby of a party over `link`: guests join by name (unique in the
- * party), and every phone gets the player list after each change.
+ * party), and every phone gets the player list after each change. With
+ * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin }: { admin: string | null }): HostLobby {
-  let seats: Seat[] = admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
+export function hostLobby(link: HostLink, { admin, restore }: { admin: string | null; restore?: SavedLobby }): HostLobby {
+  let seats: Seat[] = restore ? seatsOf(restore) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
   const peers = new Map<PeerId, string>()
   const subscribers = new Set<() => void>()

@@ -118,6 +118,10 @@ export function partyMatch(page: Page) {
     yourTurn: page.getByText('Your turn', { exact: true }),
     watching: page.getByText(/You're watching/),
     sound: page.getByRole('button', { name: 'Sound on this phone' }),
+    /** On a guest's phone, while the host is away. */
+    waitingForHost: page.getByText('Waiting for host…', { exact: true }),
+    /** On the host's phone: the guests whose phone is disconnected. */
+    offline: page.getByRole('status').filter({ hasText: /^Offline:/ }),
   }
 }
 

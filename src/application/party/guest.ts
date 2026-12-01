@@ -7,9 +7,10 @@ import type { GuestLink, Unsubscribe } from './transport'
  * - joining: connected, waiting for the host to take the guest in;
  * - joined: following the party;
  * - outdated: the host runs another protocol version; the app must reload;
+ * - waitingForHost: the host went away (a reload, a dropped connection); the guest keeps trying to get back;
  * - disconnected: the host ended the party, dropped the guest, or is unreachable.
  */
-export type GuestStatus = 'joining' | 'joined' | 'outdated' | 'disconnected'
+export type GuestStatus = 'joining' | 'joined' | 'waitingForHost' | 'outdated' | 'disconnected'
 
 export interface GuestPartyState {
   status: GuestStatus
@@ -40,6 +41,14 @@ interface Options {
   name: string
   /** This device's player token: joining again with it gives back the same player. */
   token: string
+  /**
+   * Connects to the host again. With it, a guest whose host goes away waits
+   * for it and joins again on its own once it is back; without it, the guest
+   * is disconnected.
+   */
+  reconnect?: () => Promise<GuestLink>
+  /** How long, in ms, a waiting guest waits between two tries. */
+  retryEvery?: number
 }
 
 const initial: GuestPartyState = { status: 'joining', matchId: null, match: null, players: [], you: null, rejection: null }
@@ -55,32 +64,63 @@ function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'mat
 }
 
 /** Joins the party on the other end of `link` as `name`, and follows the host's snapshots. */
-export function guestParty(link: GuestLink, { name, token }: Options): GuestParty {
+export function guestParty(first: GuestLink, { name, token, reconnect, retryEvery = 2_000 }: Options): GuestParty {
   let state = initial
+  let link = first
+  let closed = false
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let joinedAs = name
   const subscribers = new Set<() => void>()
   const update = (patch: Partial<GuestPartyState>) => {
     state = { ...state, ...patch }
     subscribers.forEach((listener) => listener())
   }
   const send = (message: GuestMessage) => link.send(toWire(message))
+  const join = (as: string) => {
+    joinedAs = as
+    send({ type: 'join', name: as, token })
+  }
 
-  link.onMessage((raw) => {
-    const parsed = parseHostMessage(raw)
-    if (!parsed.ok) {
-      if (parsed.error === 'versionMismatch') update({ status: 'outdated' })
-      return
-    }
-    const { message } = parsed
-    if (message.type === 'versionMismatch') update({ status: 'outdated' })
-    else if (message.type === 'rejected') update({ rejection: message.reason })
-    else {
-      const replayed = replay(message.snapshot)
-      if (replayed) update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
-    }
-  })
-  link.onDisconnect(() => update({ status: 'disconnected' }))
+  function follow(next: GuestLink) {
+    link = next
+    next.onMessage((raw) => {
+      const parsed = parseHostMessage(raw)
+      if (!parsed.ok) {
+        if (parsed.error === 'versionMismatch') update({ status: 'outdated' })
+        return
+      }
+      const { message } = parsed
+      if (message.type === 'versionMismatch') update({ status: 'outdated' })
+      else if (message.type === 'rejected') update({ rejection: message.reason })
+      else {
+        const replayed = replay(message.snapshot)
+        if (replayed) update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
+      }
+    })
+    next.onDisconnect(() => {
+      if (closed || next !== link) return
+      const away = state.status === 'joined' || state.status === 'joining' || state.status === 'waitingForHost'
+      if (!reconnect || !away) return update({ status: 'disconnected' })
+      update({ status: 'waitingForHost' })
+      tryAgain(reconnect)
+    })
+  }
 
-  const join = (as: string) => send({ type: 'join', name: as, token })
+  // The token gives the guest back their player, whatever the name.
+  function tryAgain(connect: () => Promise<GuestLink>) {
+    retry = setTimeout(() => {
+      connect().then(
+        (next) => {
+          if (closed) return next.close()
+          follow(next)
+          join(joinedAs)
+        },
+        () => !closed && tryAgain(connect),
+      )
+    }, retryEvery)
+  }
+
+  follow(first)
   join(name)
 
   return {
@@ -92,6 +132,10 @@ export function guestParty(link: GuestLink, { name, token }: Options): GuestPart
     join,
     throwDart: (dart) => send({ type: 'throw', dart }),
     undo: () => send({ type: 'undo' }),
-    close: () => link.close(),
+    close: () => {
+      closed = true
+      clearTimeout(retry)
+      link.close()
+    },
   }
 }

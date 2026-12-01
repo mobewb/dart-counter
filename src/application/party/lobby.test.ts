@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // The in-memory transport is the port's test double, as fake-indexeddb is the repository's.
 import { createMemoryTransport } from '../../infrastructure/party/memory-transport'
 import { guestParty } from './guest'
@@ -136,5 +136,27 @@ describe('the host lobby', () => {
     const late = await join('Ann')
     expect(late.getState().status).toBe('joining')
     expect(names()).toEqual(['Max'])
+  })
+})
+
+describe('the host lobby after the host reloads', () => {
+  it('comes back with the same players, and a guest gets their player back with their token', async () => {
+    const transport = createMemoryTransport()
+    const before = hostLobby(await transport.host(CODE), { admin: 'Max' })
+    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann', reconnect: () => transport.join(CODE), retryEvery: 5 })
+    await settle()
+    before.addPlayer('Cid')
+    const saved = before.getState()
+    before.close()
+    await settle()
+
+    const after = hostLobby(await transport.host(CODE, { reclaim: true }), { admin: 'Someone else', restore: saved })
+    expect(after.getState()).toMatchObject({
+      code: CODE,
+      players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }, { name: 'Cid', device: null, online: false }],
+      bindings: { 'token-Ann': 1 },
+    })
+    await vi.waitFor(() => expect(ann.getState()).toMatchObject({ status: 'joined', you: 1 }))
+    expect(after.getState().players[1]?.online).toBe(true)
   })
 })

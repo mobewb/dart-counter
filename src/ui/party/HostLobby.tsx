@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MAX_TEAMS } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
-import { hostLobby, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer } from '../../application/party/lobby'
+import { hostLobby, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer, type SavedLobby } from '../../application/party/lobby'
 import { openRoom } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
-import { loadPartyNames, rememberPartyName } from '../../infrastructure/preferences'
+import { loadHostedParty, loadPartyNames, rememberPartyName, saveHostedParty } from '../../infrastructure/preferences'
 import { useI18n } from '../i18n'
 import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
+import { useWakeLock } from '../wake-lock'
 import { QrCode } from './QrCode'
 
 /** The most players a match takes, as on single-device setup. */
@@ -16,7 +17,16 @@ const MAX_PLAYERS = 8
 
 type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: Lobby }
 
-/** Opens a room under a fresh code and runs its lobby, until the screen goes. */
+/** The lobby this phone hosted before a reload, if any. */
+function savedLobby(): (SavedLobby & { code: string }) | undefined {
+  const hosted = loadHostedParty()
+  return hosted?.phase === 'lobby' ? hosted : undefined
+}
+
+/**
+ * Opens a room under a fresh code and runs its lobby, until the screen goes;
+ * after a reload, the same room again, with its players.
+ */
 function useLobby(transport: PartyTransport, admin: string): [Opening, () => void] {
   const [opening, setOpening] = useState<Opening>({ status: 'opening' })
   const [attempt, setAttempt] = useState(0)
@@ -25,11 +35,12 @@ function useLobby(transport: PartyTransport, admin: string): [Opening, () => voi
   useEffect(() => {
     let active = true
     let lobby: Lobby | undefined
+    const saved = savedLobby()
     setOpening({ status: 'opening' })
-    openRoom(transport)
+    openRoom(transport, { reclaim: saved?.code })
       .then((link) => {
         if (!active) return link.close()
-        lobby = hostLobby(link, { admin: firstAdmin.current })
+        lobby = hostLobby(link, { admin: firstAdmin.current, restore: saved })
         setOpening({ status: 'open', lobby })
       })
       .catch(() => active && setOpening({ status: 'failed' }))
@@ -58,8 +69,10 @@ interface Props {
 /** The admin's phone before the match: the invite, the game settings and the players. */
 export function HostLobby({ transport, initial, onStart, onLeave }: Props) {
   const { t } = useI18n()
-  const [admin] = useState(() => loadPartyNames()[0] ?? t('host'))
+  const [admin] = useState(() => savedLobby()?.players.find((p) => p.device === 'host')?.name ?? loadPartyNames()[0] ?? t('host'))
   const [opening, retry] = useLobby(transport, admin)
+  // A sleeping host would drop every guest.
+  useWakeLock(true)
   const game = useGameSettings(initial)
 
   return (
@@ -85,6 +98,8 @@ export function HostLobby({ transport, initial, onStart, onLeave }: Props) {
 function OpenLobby({ lobby, admin, game, onStart }: { lobby: Lobby; admin: string; game: GameSettings; onStart: (start: PartyStart) => void }) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
+  // Kept for a reload: the same room and players come back.
+  useEffect(() => saveHostedParty({ code: state.code, phase: 'lobby', players: state.players, bindings: state.bindings }), [state])
   const roster = useRoster(state.players.map((p) => p.name))
   const [cannotStart, setCannotStart] = useState(false)
   // The player list locks: the match takes the lobby's link and guests over.
@@ -179,7 +194,7 @@ type Roster = ReturnType<typeof useRoster>
 
 function Players({ lobby, state, admin, roster }: { lobby: Lobby; state: HostLobbyState; admin: string; roster: Roster }) {
   const { t } = useI18n()
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(() => state.players.some((p) => p.device === 'host'))
   const [name, setName] = useState(admin)
   const [nameTaken, setNameTaken] = useState(false)
   const [newPlayer, setNewPlayer] = useState('')

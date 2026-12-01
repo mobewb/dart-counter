@@ -1,8 +1,8 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
 import { readRoomCode } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
-import { loadPartyNames, partyToken, rememberPartyName } from '../../infrastructure/preferences'
+import { clearJoinedParty, loadJoinedParty, loadPartyNames, partyToken, rememberPartyName, saveJoinedParty } from '../../infrastructure/preferences'
 import { useI18n } from '../i18n'
 import { GuestMatch } from './PartyMatch'
 
@@ -15,12 +15,24 @@ interface Props {
 
 type Connection = { status: 'form' } | { status: 'connecting' } | { status: 'unreachable' } | { status: 'connected'; guest: GuestParty }
 
-/** A guest's phone: asks for the room code (unless the invite link gave it) and a name, then follows the lobby. */
-export function JoinParty({ transport, code, onLeave }: Props) {
+/**
+ * A guest's phone: asks for the room code (unless the invite link gave it)
+ * and a name, then follows the lobby. Back on the party it was in (a reload,
+ * the link opened again), it joins again straight away.
+ */
+export function JoinParty({ transport, code, onLeave: leave }: Props) {
   const { t } = useI18n()
   const [typedCode, setTypedCode] = useState('')
   const [remembered] = useState(loadPartyNames)
-  const [name, setName] = useState(() => remembered[0] ?? '')
+  const [rejoin] = useState(() => {
+    const joined = loadJoinedParty()
+    return joined && joined.code === code ? joined.name : undefined
+  })
+  const [name, setName] = useState(() => rejoin ?? remembered[0] ?? '')
+  const onLeave = () => {
+    clearJoinedParty()
+    leave()
+  }
   const [badCode, setBadCode] = useState(false)
   const [connection, setConnection] = useState<Connection>({ status: 'form' })
 
@@ -28,8 +40,7 @@ export function JoinParty({ transport, code, onLeave }: Props) {
   const guest = connection.status === 'connected' ? connection.guest : undefined
   useEffect(() => () => guest?.close(), [guest])
 
-  const join = async () => {
-    const as = name.trim()
+  const join = async (as = name.trim()) => {
     if (!as) return
     rememberPartyName(as)
     if (guest) return guest.join(as)
@@ -38,13 +49,24 @@ export function JoinParty({ transport, code, onLeave }: Props) {
     setConnection({ status: 'connecting' })
     try {
       const link = await transport.join(room)
-      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken() }) })
+      // If the host goes away, the guest waits and joins again once it is back.
+      const reconnect = () => transport.join(room)
+      setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken(), reconnect }) })
+      saveJoinedParty({ code: room, name: as })
     } catch {
       setConnection({ status: 'unreachable' })
     }
   }
 
-  if (guest) return <Following guest={guest} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
+  // Once, even when React runs the effect twice: the party this phone was in.
+  const rejoined = useRef(false)
+  useEffect(() => {
+    if (!rejoin || rejoined.current) return
+    rejoined.current = true
+    void join(rejoin)
+  }, [])
+
+  if (guest) return <Following guest={guest} name={name} onName={setName} onJoin={() => join()} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>
       <section className="card">
@@ -61,7 +83,7 @@ export function JoinParty({ transport, code, onLeave }: Props) {
         {badCode && <p className="hint" role="alert">{t('badCode')}</p>}
         <NameForm name={name} remembered={remembered} onName={setName} />
         {connection.status === 'unreachable' && <p className="hint" role="alert">{t('unreachable')}</p>}
-        <button className="cta" onClick={join} disabled={connection.status === 'connecting' || !name.trim()}>
+        <button className="cta" onClick={() => join()} disabled={connection.status === 'connecting' || !name.trim()}>
           {connection.status === 'connecting' ? t('joining') : t('join')}
         </button>
       </section>
@@ -112,7 +134,7 @@ interface FollowingProps {
 function Following({ guest, name, onName, onJoin, onLeave }: FollowingProps) {
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
   const { match } = state
-  if (state.status === 'joined' && match) return <GuestMatch guest={guest} state={{ ...state, match }} onLeave={onLeave} />
+  if ((state.status === 'joined' || state.status === 'waitingForHost') && match) return <GuestMatch guest={guest} state={{ ...state, match }} onLeave={onLeave} />
   return (
     <Shell onLeave={onLeave}>
       <Lobby guest={guest} state={state} name={name} onName={onName} onJoin={onJoin} onLeave={onLeave} />
@@ -136,6 +158,14 @@ function Lobby({ state, name, onName, onJoin, onLeave }: FollowingProps & { stat
       <section className="card" role="alert">
         <p>{t('disconnected')}</p>
         <button className="cta" onClick={onLeave}>{t('back')}</button>
+      </section>
+    )
+  }
+  if (state.status === 'waitingForHost') {
+    return (
+      <section className="card">
+        <p className="hint" role="status">{t('waitingForHost')}</p>
+        <button className="ghost" onClick={onLeave}>{t('leaveParty')}</button>
       </section>
     )
   }

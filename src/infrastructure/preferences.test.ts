@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
-import { DEFAULT_SETTINGS, loadEggs, loadPartyNames, partyToken, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import type { HostedParty } from '../application/party/hosted'
+import { clearHostedParty, clearJoinedParty, DEFAULT_SETTINGS, loadEggs, loadHostedParty, loadJoinedParty, saveHostedParty, saveJoinedParty, loadPartyNames, partyToken, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
@@ -96,5 +97,34 @@ describe('party preferences', () => {
     rememberPartyName(' ann ', store)
     expect(loadPartyNames(store)).toEqual(['ann', 'Bob'])
     expect(loadPartyNames(failingStore)).toEqual([])
+  })
+
+  it('keeps the party this phone hosts over a reload, until it ends', () => {
+    const store = memoryStore()
+    expect(loadHostedParty(store)).toBeUndefined()
+    const lobby = { code: 'ABC234', phase: 'lobby', players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }], bindings: { t: 1 } } satisfies HostedParty
+    saveHostedParty(lobby, store)
+    expect(loadHostedParty(store)).toEqual(lobby)
+    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 } } satisfies HostedParty
+    saveHostedParty(match, store)
+    expect(loadHostedParty(store)).toEqual(match)
+    clearHostedParty(store)
+    expect(loadHostedParty(store)).toBeUndefined()
+    expect(loadHostedParty(failingStore)).toBeUndefined()
+  })
+
+  it('forgets a hosted party it cannot read', () => {
+    const store = memoryStore()
+    store.setItem('dart-counter:hosted-party', JSON.stringify({ code: 'ABC234', phase: 'match', bindings: { t: 'one' } }))
+    expect(loadHostedParty(store)).toBeUndefined()
+  })
+
+  it('keeps the party this phone joined, to join it again on a reload, until it leaves', () => {
+    const store = memoryStore()
+    expect(loadJoinedParty(store)).toBeUndefined()
+    saveJoinedParty({ code: 'ABC234', name: 'Ann' }, store)
+    expect(loadJoinedParty(store)).toEqual({ code: 'ABC234', name: 'Ann' })
+    clearJoinedParty(store)
+    expect(loadJoinedParty(store)).toBeUndefined()
   })
 })

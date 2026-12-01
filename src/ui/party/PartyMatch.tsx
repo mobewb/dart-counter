@@ -6,6 +6,7 @@ import { hostPlayers, mayThrow, mayUndo } from '../../application/party/intents'
 import type { Settings } from '../../infrastructure/preferences'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
+import { useWakeLock } from '../wake-lock'
 
 const END_PARTY: ExitCopy = { title: 'confirmEndParty', hint: 'endPartyHint', confirm: 'endParty', done: 'endParty' }
 const LEAVE_PARTY: ExitCopy = { title: 'confirmLeaveParty', hint: 'leavePartyHint', confirm: 'leaveParty', done: 'leaveParty' }
@@ -23,8 +24,17 @@ interface HostProps {
  * no guest's phone holds (their own among them), on those players' turns.
  */
 export function HostMatch({ party, past, settings, onExit }: HostProps) {
+  const { t } = useI18n()
   const { match, players } = useSyncExternalStore(party.subscribe, party.getState)
   const mine = hostPlayers(players)
+  // A sleeping host would drop every guest.
+  useWakeLock(true)
+  const offline = players.filter((player) => player.guest && !player.online).map((player) => player.name)
+  const status = offline.length > 0 && (
+    <div className="party-status">
+      <p className="hint" role="status">{t('offlinePlayers').replace('{names}', offline.join(', '))}</p>
+    </div>
+  )
   return (
     <MatchScreen
       match={match}
@@ -33,6 +43,7 @@ export function HostMatch({ party, past, settings, onExit }: HostProps) {
       canThrow={mine.some((player) => mayThrow(match, player))}
       canUndo={mine.some((player) => mayUndo(match, player))}
       exit={END_PARTY}
+      status={status}
       past={past}
       settings={settings}
       onExit={onExit}
@@ -64,12 +75,16 @@ export function GuestMatch({ guest, state, onLeave }: GuestProps) {
   const { t } = useI18n()
   const { match, matchId, you } = state
   const [sound, setSound] = useState(false)
-  const myTurn = you !== null && mayThrow(match, you)
+  // While the host is away, nothing this phone enters would count.
+  const away = state.status === 'waitingForHost'
+  const myTurn = !away && you !== null && mayThrow(match, you)
   useTurnBuzz(myTurn)
 
   const status = (
     <div className="party-status">
-      {you === null ? (
+      {away ? (
+        <strong className="chip" role="status">{t('waitingForHost')}</strong>
+      ) : you === null ? (
         <p className="hint"><strong>{t('spectator')}</strong> · {t('watching')}</p>
       ) : (
         myTurn && <strong className="chip chip--your-turn" role="status">{t('yourTurn')}</strong>
@@ -87,7 +102,7 @@ export function GuestMatch({ guest, state, onLeave }: GuestProps) {
       onHit={guest.throwDart}
       onUndo={guest.undo}
       canThrow={myTurn}
-      canUndo={you !== null && mayUndo(match, you)}
+      canUndo={!away && you !== null && mayUndo(match, you)}
       exit={LEAVE_PARTY}
       status={status}
       settings={{ caller: sound, haptics: sound }}

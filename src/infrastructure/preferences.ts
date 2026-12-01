@@ -1,4 +1,7 @@
 import { parseSetup, type MatchSetup } from '../application/modes'
+import type { Bindings } from '../application/party/bindings'
+import type { HostedParty } from '../application/party/hosted'
+import type { LobbyPlayer } from '../application/party/lobby'
 import { STORAGE_NAME } from './storage-name'
 
 /** Small per-device preferences, kept in localStorage. */
@@ -126,4 +129,57 @@ export function rememberPartyName(name: string, store = defaultStore()): void {
   if (!trimmed) return
   const others = loadPartyNames(store).filter((known) => known.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())
   write(store, PARTY_NAMES, JSON.stringify([trimmed, ...others].slice(0, MAX_PARTY_NAMES)))
+}
+
+const HOSTED_PARTY = `${STORAGE_NAME}:hosted-party`
+const JOINED_PARTY = `${STORAGE_NAME}:joined-party`
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isBindings = (value: unknown): value is Bindings => isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
+const isLobbyPlayer = (value: unknown): value is LobbyPlayer =>
+  isRecord(value) && typeof value.name === 'string' && (value.device === 'host' || value.device === 'guest' || value.device === null) && typeof value.online === 'boolean'
+
+function readJson(store: KeyValueStore | undefined, key: string): unknown {
+  try {
+    return JSON.parse(read(store, key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** The party this phone hosts, kept over a reload; undefined if none, or unreadable. */
+export function loadHostedParty(store = defaultStore()): HostedParty | undefined {
+  const saved = readJson(store, HOSTED_PARTY)
+  if (!isRecord(saved) || typeof saved.code !== 'string' || !isBindings(saved.bindings)) return undefined
+  const { code, bindings } = saved
+  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isLobbyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings }
+  if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings }
+  return undefined
+}
+
+export function saveHostedParty(party: HostedParty, store = defaultStore()): void {
+  write(store, HOSTED_PARTY, JSON.stringify(party))
+}
+
+export function clearHostedParty(store = defaultStore()): void {
+  write(store, HOSTED_PARTY, 'null')
+}
+
+/** The party this phone joined as a guest, and under which name: opening it again joins it straight away. */
+export interface JoinedParty {
+  code: string
+  name: string
+}
+
+export function loadJoinedParty(store = defaultStore()): JoinedParty | undefined {
+  const saved = readJson(store, JOINED_PARTY)
+  return isRecord(saved) && typeof saved.code === 'string' && typeof saved.name === 'string' ? { code: saved.code, name: saved.name } : undefined
+}
+
+export function saveJoinedParty(party: JoinedParty, store = defaultStore()): void {
+  write(store, JOINED_PARTY, JSON.stringify(party))
+}
+
+export function clearJoinedParty(store = defaultStore()): void {
+  write(store, JOINED_PARTY, 'null')
 }
