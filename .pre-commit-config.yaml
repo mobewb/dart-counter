@@ -18,15 +18,15 @@ repos:
     hooks:
       - id: format
         name: format (oxfmt)
-        entry: npx oxfmt --check
+        entry: npm run format:check
         language: system
-        files: \.(ts|tsx|js|jsx|json|ya?ml)$
-        exclude: ^package-lock\.json$
+        files: \.(ts|tsx|js|jsx|json|ya?ml|toml|webmanifest)$|^\.oxfmtrc\.json$
+        pass_filenames: false
       - id: lint
         name: lint (oxlint)
-        entry: npx oxlint
+        entry: npm run lint
         language: system
-        files: \.(ts|tsx|js|jsx)$|^\.oxlintrc\.json$
+        files: \.(ts|tsx|js|jsx)$|^\.oxlintrc\.json$|^package(-lock)?\.json$
         pass_filenames: false
       - id: typecheck
         name: typecheck

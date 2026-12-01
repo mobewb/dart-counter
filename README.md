@@ -76,7 +76,7 @@ prek install
 
 The hooks run basic file checks, the formatting check (oxfmt), the lint (oxlint), the type-check, the tests and the commit message check.
 
-The formatter covers the TypeScript, JavaScript, JSON and YAML files; Markdown, CSS and HTML are left as written. The lint denies every rule of oxlint's `correctness` category; the few rules in `.oxlintrc.json` set to `warn` still have findings in the code and are reported without failing the check until they are fixed. CI runs the same hooks on every push and pull request.
+The formatter covers the code and config files; Markdown, CSS and HTML are left as written. The lint denies every rule of oxlint's `correctness` category; the few rules in `.oxlintrc.json` set to `warn` still have findings in the code and are reported without failing the check until they are fixed. CI runs the same hooks on every push and pull request.
 
 ## Deployment
 
