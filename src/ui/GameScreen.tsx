@@ -21,6 +21,8 @@ import { useMatch } from './use-match'
 interface ScreenProps {
   /** The match history before this match, once loaded: to tell what it unlocks. */
   past?: readonly Played[]
+  /** Only this player's unlocks are shown, e.g. on a guest's phone; everyone's when absent. */
+  unlocksOf?: number
   settings: Settings
   /** Absent: the winner screen offers no rematch. */
   onRematch?: () => void
@@ -104,7 +106,7 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
 }
 
 /** The game screen of every mode; the mode's view fills in its own parts. */
-export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo: undo, canThrow = true, canUndo, exit = QUIT, status, past, settings, onRematch, onExit }: MatchScreenProps<K>) {
+export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo: undo, canThrow = true, canUndo, exit = QUIT, status, past, unlocksOf, settings, onRematch, onExit }: MatchScreenProps<K>) {
   const { t, lang } = useI18n()
   const { findEgg, confetti } = useCelebrate()
   const { setup } = match
@@ -132,8 +134,10 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
   const hit = (dart: Dart) => !blocked && record(dart)
   // What each player earned for the first time, once the match is won.
   const unlocks = useMemo(
-    () => (finished && past ? newlyUnlocked(past, { setup: toMatchSetup(setup), darts: [...match.darts], finishedAt: Date.now() }) : []),
-    [finished, past, setup, match.darts],
+    () => (finished && past
+      ? newlyUnlocked(past, { setup: toMatchSetup(setup), darts: [...match.darts], finishedAt: Date.now() }).map((ids, player) => (unlocksOf === undefined || player === unlocksOf ? ids : []))
+      : []),
+    [finished, past, unlocksOf, setup, match.darts],
   )
   const polishTrophy = useTaps(5, () => {
     findEgg('trophy')

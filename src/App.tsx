@@ -107,7 +107,7 @@ export function App({ repository, transport }: Props) {
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
-          <JoinParty key={route.code} transport={transport} code={route.code} onLeave={() => go({ screen: 'home' })} />
+          <JoinParty key={route.code} transport={transport} repository={repository} code={route.code} onLeave={() => go({ screen: 'home' })} />
         ) : party && current ? (
           <HostMatch key={current.id} party={party} past={past} settings={settings} onExit={endParty} />
         ) : hosting ? (
