@@ -1,38 +1,11 @@
 import type { Page } from '@playwright/test'
 import { isPhonePortrait } from '../support/devices'
 import { matchScreen, useKeypad } from '../support/match'
-import { hostLobby, hostParty, joinParty, partyMatch, startPartyMatch, test } from '../support/party'
+import { enter, hostLobby, hostParty, joinParty, key, partyMatch, playParty, startPartyMatch, test } from '../support/party'
 import { expect } from '../support/test'
 
 // Party mode is device-independent logic over several phones: the phone in portrait covers it.
 test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait only')
-
-/** Hosts a party as Max, has each guest join on their own phone, and starts the match from the lobby (X01 501 by default). */
-async function playParty(page: Page, network: { phone(): Promise<Page> }, guests: string[], { teams = false } = {}) {
-  const code = await hostParty(page, 'Max')
-  const phones: Page[] = []
-  for (const name of guests) {
-    const phone = await network.phone()
-    await joinParty(phone, code, name)
-    phones.push(phone)
-  }
-  await expect(hostLobby(page).players).toHaveText(['Max', ...guests].map((name) => new RegExp(name)))
-  if (teams) await hostLobby(page).teams.click()
-  await startPartyMatch(page)
-  for (const phone of [page, ...phones]) {
-    await expect(matchScreen(phone).board).toBeVisible()
-    await useKeypad(phone)
-  }
-  return { code, phones }
-}
-
-/** The keypad's button for a single `segment`. */
-const key = (page: Page, segment: number) => matchScreen(page).keypad.getByRole('button', { name: String(segment), exact: true })
-
-/** Enters singles on a phone's keypad. */
-async function enter(page: Page, ...segments: number[]) {
-  for (const segment of segments) await key(page, segment).click()
-}
 
 test.describe('a live party match', () => {
   test('in X01, each guest enters darts only on their turn, and every phone shows the same score', async ({ page, network }) => {

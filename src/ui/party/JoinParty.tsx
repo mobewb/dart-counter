@@ -131,6 +131,16 @@ function Lobby({ state, name, onName, onJoin, onLeave }: FollowingProps & { stat
       </section>
     )
   }
+  if (state.status === 'removed' || state.status === 'ended') {
+    const [title, hint] = state.status === 'removed' ? (['removed', 'removedHint'] as const) : (['partyEnded', 'partyEndedHint'] as const)
+    return (
+      <section className="card" role="alert">
+        <h2>{t(title)}</h2>
+        <p className="hint">{t(hint)}</p>
+        <button className="cta" onClick={onLeave}>{t('back')}</button>
+      </section>
+    )
+  }
   if (state.status === 'disconnected') {
     return (
       <section className="card" role="alert">
@@ -141,6 +151,14 @@ function Lobby({ state, name, onName, onJoin, onLeave }: FollowingProps & { stat
   }
   if (state.status === 'joining') {
     if (!state.rejection) return <p className="hint" role="status">{t('joining')}</p>
+    if (state.rejection === 'partyFull') {
+      return (
+        <section className="card" role="alert">
+          <p>{t('partyFullJoin')}</p>
+          <button className="cta" onClick={onLeave}>{t('back')}</button>
+        </section>
+      )
+    }
     return (
       <section className="card">
         <NameForm name={name} remembered={[]} onName={onName} />

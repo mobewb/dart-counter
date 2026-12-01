@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Played } from '../../application/achievements'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { HostParty } from '../../application/party/host'
-import { hostPlayers, mayThrow, mayUndo } from '../../application/party/intents'
+import { mayThrow, mayUndo } from '../../application/party/intents'
+import type { PartyPlayer } from '../../application/party/protocol'
 import type { Settings } from '../../infrastructure/preferences'
+import { ConfirmDialog } from '../ConfirmDialog'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
 
@@ -14,29 +16,97 @@ interface HostProps {
   party: HostParty
   past?: readonly Played[]
   settings: Settings
+  /** The admin's own player's name, if they play. */
+  admin: string | null
+  /** Takes the party back to the lobby: a rematch, or the admin ending the match. */
+  onLobby: () => void
   /** Ends the party. */
   onExit: () => void
 }
 
 /**
- * The match on the host's phone: the admin enters the darts of the players
- * no guest's phone holds (their own among them), on those players' turns.
+ * The match on the host's phone. The admin may enter a dart for whichever
+ * side is up and undo any dart, across turns; they manage the party from here.
  */
-export function HostMatch({ party, past, settings, onExit }: HostProps) {
+export function HostMatch({ party, past, settings, admin, onLobby, onExit }: HostProps) {
   const { match, players } = useSyncExternalStore(party.subscribe, party.getState)
-  const mine = hostPlayers(players)
+  const status = <AdminPanel players={players} admin={admin} onRemove={party.removePlayer} onEndMatch={onLobby} />
   return (
     <MatchScreen
       match={match}
       onHit={party.throwDart}
       onUndo={party.undo}
-      canThrow={mine.some((player) => mayThrow(match, player))}
-      canUndo={mine.some((player) => mayUndo(match, player))}
+      canThrow={match.state.status !== 'finished'}
+      canUndo={match.darts.length > 0}
       exit={END_PARTY}
+      status={status}
       past={past}
       settings={settings}
+      onRematch={onLobby}
       onExit={onExit}
     />
+  )
+}
+
+interface AdminPanelProps {
+  players: PartyPlayer[]
+  admin: string | null
+  onRemove: (player: number) => void
+  onEndMatch: () => void
+}
+
+/** The admin's controls during the match: who is online, removing a guest's phone, ending the match. */
+function AdminPanel({ players, admin, onRemove, onEndMatch }: AdminPanelProps) {
+  const { t } = useI18n()
+  const [removing, setRemoving] = useState<number | null>(null)
+  const [ending, setEnding] = useState(false)
+  const fill = (key: Parameters<typeof t>[0], name: string) => t(key).replace('{name}', name)
+  const removed = removing === null ? '' : (players[removing]?.name ?? '')
+  const statusOf = (player: PartyPlayer) => (player.guest ? t(player.online ? 'online' : 'offline') : player.name === admin ? t('host') : t('noDevice'))
+  return (
+    <>
+    <details className="party-admin">
+      <summary>{t('manageParty')}</summary>
+      <ul className="lobby-players" aria-label={t('players')}>
+        {players.map((player, i) => (
+          <li key={player.name} className="lobby-player">
+            <span className="lobby-player__name">
+              <strong>{player.name}</strong>
+              <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{statusOf(player)}</small>
+            </span>
+            {player.guest && (
+              <span className="lobby-player__actions">
+                <button className="ghost" onClick={() => setRemoving(i)} aria-label={fill('remove', player.name)}>✕</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <button className="ghost" onClick={() => setEnding(true)}>{t('endMatch')}</button>
+    </details>
+      <ConfirmDialog
+        open={removing !== null}
+        title={fill('confirmRemove', removed)}
+        confirmLabel={fill('remove', removed)}
+        cancelLabel={t('cancel')}
+        danger
+        onConfirm={() => (removing !== null && onRemove(removing), setRemoving(null))}
+        onCancel={() => setRemoving(null)}
+      >
+        {fill('removeHint', removed)}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={ending}
+        title={t('confirmEndMatch')}
+        confirmLabel={t('endMatch')}
+        cancelLabel={t('cancel')}
+        danger
+        onConfirm={onEndMatch}
+        onCancel={() => setEnding(false)}
+      >
+        {t('endMatchHint')}
+      </ConfirmDialog>
+    </>
   )
 }
 

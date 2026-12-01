@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MAX_TEAMS } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
-import { hostLobby, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer } from '../../application/party/lobby'
+import { hostLobby, MAX_PLAYERS, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer } from '../../application/party/lobby'
 import { openRoom } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
 import { loadPartyNames, rememberPartyName } from '../../infrastructure/preferences'
@@ -11,18 +11,17 @@ import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
 import { QrCode } from './QrCode'
 
-/** The most players a match takes, as on single-device setup. */
-const MAX_PLAYERS = 8
-
 type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: Lobby }
 
-/** Opens a room under a fresh code and runs its lobby, until the screen goes. */
-function useLobby(transport: PartyTransport, admin: string): [Opening, () => void] {
-  const [opening, setOpening] = useState<Opening>({ status: 'opening' })
+/** Opens a room under a fresh code and runs its lobby, until the screen goes; or runs the lobby the party came back to. */
+function useLobby(transport: PartyTransport, admin: string, reopened?: Lobby): [Opening, () => void] {
+  const [opening, setOpening] = useState<Opening>(reopened ? { status: 'open', lobby: reopened } : { status: 'opening' })
   const [attempt, setAttempt] = useState(0)
   // The admin's name when the room opens; later changes go through the lobby.
   const firstAdmin = useRef(admin)
   useEffect(() => {
+    // The party's own lobby, after a match: the app closes it when the party ends.
+    if (reopened) return
     let active = true
     let lobby: Lobby | undefined
     setOpening({ status: 'opening' })
@@ -37,7 +36,7 @@ function useLobby(transport: PartyTransport, admin: string): [Opening, () => voi
       active = false
       lobby?.close()
     }
-  }, [transport, attempt])
+  }, [transport, attempt, reopened])
   return [opening, () => setAttempt((n) => n + 1)]
 }
 
@@ -45,21 +44,31 @@ function useLobby(transport: PartyTransport, admin: string): [Opening, () => voi
 export interface PartyStart extends Handover {
   setup: MatchSetup
   bindings: Bindings
+  /** The admin's own player's name, if they play. */
+  admin: string | null
+}
+
+/** The lobby a party goes back to after a match, for a rematch. */
+export interface Reopened {
+  lobby: Lobby
+  admin: string | null
 }
 
 interface Props {
   transport: PartyTransport
   /** The last match's setup, to pre-fill the game settings. */
   initial?: MatchSetup
+  /** The party's lobby after a match; none to open a new party. */
+  reopened?: Reopened
   onStart: (start: PartyStart) => void
   onLeave: () => void
 }
 
 /** The admin's phone before the match: the invite, the game settings and the players. */
-export function HostLobby({ transport, initial, onStart, onLeave }: Props) {
+export function HostLobby({ transport, initial, reopened, onStart, onLeave }: Props) {
   const { t } = useI18n()
-  const [admin] = useState(() => loadPartyNames()[0] ?? t('host'))
-  const [opening, retry] = useLobby(transport, admin)
+  const [admin] = useState(() => reopened?.admin ?? loadPartyNames()[0] ?? t('host'))
+  const [opening, retry] = useLobby(transport, admin, reopened?.lobby)
   const game = useGameSettings(initial)
 
   return (
@@ -77,12 +86,12 @@ export function HostLobby({ transport, initial, onStart, onLeave }: Props) {
           <button className="draw-btn" onClick={retry}>{t('retry')}</button>
         </section>
       )}
-      {opening.status === 'open' && <OpenLobby lobby={opening.lobby} admin={admin} game={game} onStart={onStart} />}
+      {opening.status === 'open' && <OpenLobby lobby={opening.lobby} admin={admin} playing={!reopened || reopened.admin !== null} game={game} onStart={onStart} />}
     </main>
   )
 }
 
-function OpenLobby({ lobby, admin, game, onStart }: { lobby: Lobby; admin: string; game: GameSettings; onStart: (start: PartyStart) => void }) {
+function OpenLobby({ lobby, admin, playing, game, onStart }: { lobby: Lobby; admin: string; playing: boolean; game: GameSettings; onStart: (start: PartyStart) => void }) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
   const roster = useRoster(state.players.map((p) => p.name))
@@ -95,13 +104,14 @@ function OpenLobby({ lobby, admin, game, onStart }: { lobby: Lobby; admin: strin
     } catch {
       return setCannotStart(true)
     }
-    onStart({ setup, bindings: state.bindings, ...lobby.release() })
+    const admin = state.players.find((player) => player.device === 'host')?.name ?? null
+    onStart({ setup, bindings: state.bindings, admin, ...lobby.release() })
   }
   return (
     <>
       <Invite code={state.code} />
       <GameSettingsCards settings={game} pickerOpen={false} />
-      <Players lobby={lobby} state={state} admin={admin} roster={roster} />
+      <Players lobby={lobby} state={state} admin={admin} playing={playing} roster={roster} />
       {roster.sideCount >= 2 && roster.canStart && (
         <section className="card">
           <div className="card__row">
@@ -177,9 +187,9 @@ function useRoster(names: string[]) {
 
 type Roster = ReturnType<typeof useRoster>
 
-function Players({ lobby, state, admin, roster }: { lobby: Lobby; state: HostLobbyState; admin: string; roster: Roster }) {
+function Players({ lobby, state, admin, playing: wasPlaying, roster }: { lobby: Lobby; state: HostLobbyState; admin: string; playing: boolean; roster: Roster }) {
   const { t } = useI18n()
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(wasPlaying)
   const [name, setName] = useState(admin)
   const [nameTaken, setNameTaken] = useState(false)
   const [newPlayer, setNewPlayer] = useState('')

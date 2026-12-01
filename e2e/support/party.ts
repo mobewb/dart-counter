@@ -1,5 +1,6 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { browserDefaults, emulate, type Device } from './devices'
+import { matchScreen, useKeypad } from './match'
 import { test as base } from './test'
 
 /**
@@ -126,4 +127,50 @@ export async function joinParty(page: Page, code: string, name: string) {
   await page.goto(`/#/join/${code}`)
   await page.getByRole('textbox', { name: 'Your name' }).fill(name)
   await page.getByRole('button', { name: 'Join', exact: true }).click()
+}
+
+/** Hosts a party as Max, has each guest join on their own phone, and starts the match from the lobby (X01 501 by default). */
+export async function playParty(page: Page, network: { phone(): Promise<Page> }, guests: string[], { teams = false } = {}) {
+  const code = await hostParty(page, 'Max')
+  const phones: Page[] = []
+  for (const name of guests) {
+    const phone = await network.phone()
+    await joinParty(phone, code, name)
+    phones.push(phone)
+  }
+  await expect(hostLobby(page).players).toHaveText(['Max', ...guests].map((name) => new RegExp(name)))
+  if (teams) await hostLobby(page).teams.click()
+  await startPartyMatch(page)
+  for (const phone of [page, ...phones]) {
+    await expect(matchScreen(phone).board).toBeVisible()
+    await useKeypad(phone)
+  }
+  return { code, phones }
+}
+
+/** The keypad's button for a single `segment`. */
+export const key = (page: Page, segment: number) => matchScreen(page).keypad.getByRole('button', { name: String(segment), exact: true })
+
+/** Enters singles on a phone's keypad. */
+export async function enter(page: Page, ...segments: number[]) {
+  for (const segment of segments) await key(page, segment).click()
+}
+
+/** The admin's controls on the host's match screen, under "Manage the party". */
+export function adminPanel(page: Page) {
+  const players = page.getByRole('list', { name: 'Players' })
+  return {
+    open: () => page.getByText('Manage the party', { exact: true }).click(),
+    player: (name: string) => players.getByRole('listitem').filter({ hasText: name }),
+    /** Removes a guest's phone, through the confirm dialog. */
+    async remove(name: string) {
+      await players.getByRole('button', { name: `Remove ${name}` }).click()
+      await page.getByRole('dialog', { name: `Remove ${name} from the party?` }).getByRole('button', { name: `Remove ${name}` }).click()
+    },
+    /** Ends the match, through the confirm dialog: the party goes back to the lobby. */
+    async endMatch() {
+      await page.getByRole('button', { name: 'End the match' }).click()
+      await page.getByRole('dialog', { name: 'End the match?' }).getByRole('button', { name: 'End the match' }).click()
+    },
+  }
 }

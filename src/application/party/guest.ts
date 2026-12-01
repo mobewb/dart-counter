@@ -7,9 +7,11 @@ import type { GuestLink, Unsubscribe } from './transport'
  * - joining: connected, waiting for the host to take the guest in;
  * - joined: following the party;
  * - outdated: the host runs another protocol version; the app must reload;
- * - disconnected: the host ended the party, dropped the guest, or is unreachable.
+ * - removed: the admin removed this phone from the party;
+ * - ended: the admin ended the party;
+ * - disconnected: the host dropped the guest, or is unreachable.
  */
-export type GuestStatus = 'joining' | 'joined' | 'outdated' | 'disconnected'
+export type GuestStatus = 'joining' | 'joined' | 'outdated' | 'removed' | 'ended' | 'disconnected'
 
 export interface GuestPartyState {
   status: GuestStatus
@@ -72,15 +74,27 @@ export function guestParty(link: GuestLink, { name, token }: Options): GuestPart
     }
     const { message } = parsed
     if (message.type === 'versionMismatch') update({ status: 'outdated' })
+    else if (message.type === 'removed') update({ status: 'removed' })
+    else if (message.type === 'partyEnded') update({ status: 'ended' })
     else if (message.type === 'rejected') update({ rejection: message.reason })
-    else {
+    else if (message.snapshot.match === null && message.snapshot.you === null && state.match !== null) {
+      // Back in the lobby for a rematch, from watching: the spectator asks to play this time.
+      update({ status: 'joining', matchId: null, match: null, rejection: null })
+      join(joinedAs)
+    } else {
       const replayed = replay(message.snapshot)
       if (replayed) update({ ...replayed, status: 'joined', players: message.snapshot.players, you: message.snapshot.you, rejection: null })
     }
   })
-  link.onDisconnect(() => update({ status: 'disconnected' }))
+  // Once removed or ended, the drop that follows is no news.
+  link.onDisconnect(() => state.status !== 'removed' && state.status !== 'ended' && update({ status: 'disconnected' }))
 
-  const join = (as: string) => send({ type: 'join', name: as, token })
+  /** The name this phone last asked to join as. */
+  let joinedAs = name
+  const join = (as: string) => {
+    joinedAs = as
+    send({ type: 'join', name: as, token })
+  }
   join(name)
 
   return {

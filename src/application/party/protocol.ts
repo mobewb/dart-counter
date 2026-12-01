@@ -34,8 +34,8 @@ export interface PartySnapshot {
 }
 
 /** Why the host turned an intent down. */
-export type RejectReason = 'notJoined' | 'nameTaken' | 'notYourTurn' | 'invalidDart' | 'cannotUndo'
-const REJECT_REASONS: readonly string[] = ['notJoined', 'nameTaken', 'notYourTurn', 'invalidDart', 'cannotUndo'] satisfies RejectReason[]
+export type RejectReason = 'notJoined' | 'nameTaken' | 'partyFull' | 'notYourTurn' | 'invalidDart' | 'cannotUndo'
+const REJECT_REASONS: readonly string[] = ['notJoined', 'nameTaken', 'partyFull', 'notYourTurn', 'invalidDart', 'cannotUndo'] satisfies RejectReason[]
 
 /** Intents: what a guest asks the host to do. Guests never send state. */
 export type GuestMessage =
@@ -48,6 +48,10 @@ export type HostMessage =
   | { type: 'rejected'; reason: RejectReason }
   /** Sent to a device on another protocol version. Its shape never changes, so any version can read it. */
   | { type: 'versionMismatch'; version: number }
+  /** The admin removed this guest's player (in the lobby) or unbound their phone (mid-match); the host drops it next. */
+  | { type: 'removed' }
+  /** The admin ended the party; the host closes the room next. */
+  | { type: 'partyEnded' }
 
 export type Wire<M> = M & { v: number }
 
@@ -131,6 +135,7 @@ export function parseHostMessage(value: unknown): Parsed<HostMessage> {
       const parsed = parseSnapshot(snapshot)
       return parsed && { type, snapshot: parsed }
     }
+    if (type === 'removed' || type === 'partyEnded') return { type }
     if (type === 'rejected') return typeof reason === 'string' && REJECT_REASONS.includes(reason) ? { type, reason: reason as RejectReason } : undefined
     return undefined
   })

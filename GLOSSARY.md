@@ -38,6 +38,10 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Guest** | A phone that joined a party, bound to one player. It sends intents (join, throw a dart, undo its own dart) that the host accepts or rejects; it never changes the match itself. | Guest / Invité |
 | **Spectator** | A phone that joined after the player list was locked: it follows the match read-only and saves nothing to its history. | Spectator / Spectateur |
 | **Room code** | The 6-character code (no 0/O, 1/I/L) a guest uses to find the host's party, by QR code, link or typing it. | Room code / Code de la partie |
+| **Admin** | The person running the party on the host. Beyond a guest, they undo any dart, enter darts for any player, remove a player, end the match and end the party. | — |
+| **Lobby** | The party before a match, and again after one for a rematch: guests join (8 players at most), the admin arranges the players and starts the match. | Lobby / Salon |
+| **Removed player** | A player whose phone the admin took out of the party. In the lobby they leave the player list; mid-match they stay in it (the sides are locked) and the admin enters their darts. Their phone shows the removed screen. | You were removed from the party / Vous avez été retiré de la partie |
+| **End the party** | The admin closing the party: every guest is disconnected and sees "Party ended", and the room code is freed. Ending the *match* instead takes the party back to the lobby. | End the party / Terminer la partie |
 
 ## X01
 
