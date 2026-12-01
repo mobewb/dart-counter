@@ -53,7 +53,7 @@ test.describe('a live party match', () => {
     }
   })
 
-  test('a guest undoes their own darts within their turn, not once the next side has thrown', async ({ page, network }) => {
+  test('a guest undoes their own darts within their turn, not once the turn is over', async ({ page, network }) => {
     const { phones: [ann] } = await playParty(page, network, ['Ann'])
     await enter(page, 20, 20, 20)
     await expect(matchScreen(ann!).undo).toBeDisabled()
@@ -64,9 +64,10 @@ test.describe('a live party match', () => {
     await expect(matchScreen(page).scoreboard).toContainText('481')
     await expect(matchScreen(ann!).scoreboard).toContainText('481')
 
-    await enter(ann!, 20, 20)
+    await enter(ann!, 20)
     await expect(matchScreen(ann!).undo).toBeEnabled()
-    await enter(page, 1)
+    await enter(ann!, 20)
+    await expect(matchScreen(ann!).turn).toContainText('Max')
     await expect(matchScreen(ann!).undo).toBeDisabled()
   })
 

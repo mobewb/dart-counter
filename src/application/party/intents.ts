@@ -10,11 +10,12 @@ export function mayThrow(match: Match, player: number): boolean {
 }
 
 /**
- * A guest bound to `player` may take back the last dart while it is their
- * side's: through their current turn, and its last dart until the next side
- * throws. Earlier turns, and a finished match, are only the admin's to undo.
+ * A guest bound to `player` may take back their side's darts of the turn in
+ * progress, whichever member entered them (any member may enter them). Once a
+ * turn is over, even with a single side, its darts are only the admin's to
+ * undo, as are a finished match's.
  */
 export function mayUndo(match: Match, player: number): boolean {
-  const last = match.steps.at(-1)
-  return match.state.status !== 'finished' && last !== undefined && last.side === sideOf(match, player)
+  const { status, turnDarts, currentPlayer } = match.state
+  return status !== 'finished' && turnDarts.length > 0 && currentPlayer === sideOf(match, player)
 }

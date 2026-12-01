@@ -39,20 +39,30 @@ describe('who may undo', () => {
     expect(mayUndo(openMatch(solo, misses(2)), 0)).toBe(true)
   })
 
-  it('lets a player take back the last dart of their turn until the next side throws', () => {
-    expect(mayUndo(openMatch(solo, misses(3)), 0)).toBe(true)
-    expect(mayUndo(openMatch(solo, misses(4)), 0)).toBe(false)
+  it('never lets a player undo a dart of a turn that is over, even their own last one', () => {
+    expect(mayUndo(openMatch(solo, misses(3)), 0)).toBe(false)
+    expect(mayUndo(openMatch(solo, misses(3)), 1)).toBe(false)
   })
 
   it('never lets a player undo across turns, or the other side\'s darts', () => {
     expect(mayUndo(openMatch(solo), 0)).toBe(false)
     expect(mayUndo(openMatch(solo, misses(1)), 1)).toBe(false)
     expect(mayUndo(openMatch(solo, misses(4)), 1)).toBe(true)
+    expect(mayUndo(openMatch(solo, misses(4)), 0)).toBe(false)
     expect(mayUndo(openMatch(solo, misses(6)), 0)).toBe(false)
   })
 
-  it('lets a team member undo their side\'s darts, whoever entered them', () => {
+  it('never lets a player alone undo across turns either: each turn of theirs starts afresh', () => {
+    const alone = startMatch({ mode: 'clock', names: ['Ann'], options: {} })
+    expect(mayUndo(openMatch(alone, misses(2)), 0)).toBe(true)
+    expect(mayUndo(openMatch(alone, misses(3)), 0)).toBe(false)
+    expect(mayUndo(openMatch(alone, misses(4)), 0)).toBe(true)
+  })
+
+  it('lets a team member undo their side\'s darts of the current turn, whoever entered them', () => {
+    expect(mayUndo(openMatch(teams, misses(1)), 0)).toBe(true)
     expect(mayUndo(openMatch(teams, misses(1)), 2)).toBe(true)
     expect(mayUndo(openMatch(teams, misses(1)), 1)).toBe(false)
+    expect(mayUndo(openMatch(teams, misses(3)), 2)).toBe(false)
   })
 })
