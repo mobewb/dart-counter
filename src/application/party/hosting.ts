@@ -1,7 +1,7 @@
 import type { CurrentMatch, MatchRepository } from '../match-repository'
 import type { Bindings } from './bindings'
 import { hostParty, type HostParty } from './host'
-import { hostLobby, type HostLobby, type SavedLobby } from './lobby'
+import { hostLobby, type PartyLobby, type SavedLobby } from './lobby'
 import type { HostedParty, PartyStore } from './party-store'
 import { openRoom } from './room-code'
 import type { HostLink, PartyTransport, PeerId } from './transport'
@@ -27,7 +27,7 @@ export async function openLobbyRoom(transport: PartyTransport, store: PartyStore
 }
 
 /** Runs the party's lobby over `link` (see hostLobby), and keeps it in `store` after every change. */
-export function hostedLobby(link: HostLink, store: PartyStore, options: Parameters<typeof hostLobby>[1]): HostLobby {
+export function hostedLobby(link: HostLink, store: PartyStore, options: Parameters<typeof hostLobby>[1]): PartyLobby {
   const lobby = hostLobby(link, options)
   const save = () => {
     const { code, players, bindings } = lobby.getState()
@@ -39,7 +39,7 @@ export function hostedLobby(link: HostLink, store: PartyStore, options: Paramete
 }
 
 /** A rematch, or the admin ending the match: the party goes back to its lobby, with its players and guests' phones. */
-export function backToLobby(party: HostParty, store: PartyStore, admin: string | null): HostLobby {
+export function backToLobby(party: HostParty, store: PartyStore, admin: string | null): PartyLobby {
   const { match, bindings } = party.getState()
   const { link, guests } = party.toLobby()
   return hostedLobby(link, store, { admin, roster: { names: match.setup.names, bindings, guests } })

@@ -18,7 +18,7 @@ export interface PartyPlayer {
 }
 
 /** The match the host keeps: its config and dart log (ADR-001), under the id every device saves it as. */
-export interface PartyMatch {
+export interface SnapshotMatch {
   id: string
   setup: MatchSetup
   darts: Dart[]
@@ -27,7 +27,7 @@ export interface PartyMatch {
 /** Everything a guest needs to show the party, sent whole after every change. */
 export interface PartySnapshot {
   /** Null while the party is in the lobby. */
-  match: PartyMatch | null
+  match: SnapshotMatch | null
   players: PartyPlayer[]
   /** The player the receiving guest is bound to; null for a spectator. */
   you: number | null
@@ -80,7 +80,7 @@ function parseDarts(value: unknown): Dart[] | undefined {
   return darts.every((dart) => dart !== undefined) ? (darts as Dart[]) : undefined
 }
 
-function parseMatch(value: unknown): PartyMatch | null | undefined {
+function parseMatch(value: unknown): SnapshotMatch | null | undefined {
   if (value === null) return null
   if (!isObject(value) || typeof value.id !== 'string') return undefined
   const setup = parseSetup(value.setup)

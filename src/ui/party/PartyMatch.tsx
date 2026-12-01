@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Played } from '../../application/achievements'
 import { loadHistory } from '../../application/history'
 import type { MatchRepository } from '../../application/match-repository'
+import { sameName } from '../../application/party/bindings'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { HostParty } from '../../application/party/host'
 import { mayThrow, mayUndo } from '../../application/party/intents'
@@ -75,7 +76,7 @@ function AdminPanel({ players, admin, onRemove, onEndMatch }: AdminPanelProps) {
   const [ending, setEnding] = useState(false)
   const fill = (key: Parameters<typeof t>[0], name: string) => t(key).replace('{name}', name)
   const removed = removing === null ? '' : (players[removing]?.name ?? '')
-  const statusOf = (player: PartyPlayer) => (player.guest ? t(player.online ? 'online' : 'offline') : player.name === admin ? t('host') : t('noDevice'))
+  const statusOf = (player: PartyPlayer) => (player.guest ? t(player.online ? 'online' : 'offline') : admin !== null && sameName(player.name, admin) ? t('host') : t('noDevice'))
   return (
     <>
     <details className="party-admin">

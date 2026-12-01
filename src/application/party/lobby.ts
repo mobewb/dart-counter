@@ -1,6 +1,7 @@
 import { MAX_PLAYERS } from '../match-setup'
-import type { Bindings } from './bindings'
-import { PROTOCOL_VERSION, parseGuestMessage, toWire, type HostMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
+import { sameName, tokenOf, type Bindings } from './bindings'
+import type { PartyPlayer, PartySnapshot, RejectReason } from './protocol'
+import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
 /** Why the admin cannot play under a name: another player has it, or the party already has the most players a match takes. */
@@ -24,7 +25,7 @@ export interface HostLobbyState {
 }
 
 /** The admin's lobby: guests add themselves, the admin arranges the players. */
-export interface HostLobby {
+export interface PartyLobby {
   getState(): HostLobbyState
   /** Calls `listener` after every change; for React's useSyncExternalStore. */
   subscribe(listener: () => void): Unsubscribe
@@ -33,7 +34,7 @@ export interface HostLobby {
   /** Removes a player; a guest's phone is dropped. */
   removePlayer(player: number): void
   /** Gives the guest's phone of player `guest` the player `to`, who has no device; the guest's own entry goes. */
-  link(guest: number, to: number): void
+  linkGuest(guest: number, to: number): void
   movePlayer(from: number, to: number): void
   /** "I'm playing": puts the admin in the players under `name`, or takes them out (null). Null once done, else why not. */
   setAdmin(name: string | null): AdminRefusal | null
@@ -46,13 +47,15 @@ export interface HostLobby {
   close(): void
 }
 
+/** The admin's own player's name, if they play. */
+export const adminOf = (players: readonly LobbyPlayer[]): string | null => players.find((player) => player.device === 'host')?.name ?? null
+
 /** What a host keeps of its lobby to open it again after a reload. */
 export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings'>
 
 /** The lobby's seats as they were before a reload; the guests' phones join again with their tokens. */
 function savedSeats({ players, bindings }: SavedLobby): Seat[] {
-  const tokenOf = (player: number) => Object.entries(bindings).find(([, bound]) => bound === player)?.[0] ?? null
-  return players.map(({ name, device }, player) => ({ name, holder: device === 'host' ? HOST : device === 'guest' ? tokenOf(player) : null }))
+  return players.map(({ name, device }, player) => ({ name, holder: device === 'host' ? HOST : device === 'guest' ? tokenOf(bindings, player) : null }))
 }
 
 /** What the lobby hands over to the match when it starts. */
@@ -69,8 +72,6 @@ interface Seat {
 }
 
 const HOST = 'host'
-
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
 /** The party a lobby opens again with, after a match (see HostParty.toLobby). */
 export interface Roster extends Handover {
@@ -91,10 +92,9 @@ interface LobbyOptions {
 
 /** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
 function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests'>, admin: string | null): Seat[] {
-  const holders = Object.entries(bindings)
   return names.map((name, player) => ({
     name,
-    holder: holders.find(([, bound]) => bound === player)?.[0] ?? (admin !== null && sameName(name, admin) ? HOST : null),
+    holder: tokenOf(bindings, player) ?? (admin !== null && sameName(name, admin) ? HOST : null),
   }))
 }
 
@@ -103,11 +103,11 @@ function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests'>, admin: st
  * party), and every phone gets the player list after each change. With
  * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptions): HostLobby {
+export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptions): PartyLobby {
   let seats: Seat[] = restore ? savedSeats(restore) : roster ? seatsOf(roster, admin) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
   const peers = new Map<PeerId, string>(roster?.guests)
-  const subscribers = new Set<() => void>()
+  const listeners = createListeners()
   let released = false
 
   const isOnline = (holder: string | null) => holder === HOST || (holder !== null && [...peers.values()].includes(holder))
@@ -120,7 +120,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
   })
   let state = compute()
 
-  const reply = (peer: PeerId, message: HostMessage) => link.send(peer, toWire(message))
+  const reply = replyOver(link)
   const snapshotFor = (token: string): PartySnapshot => {
     const you = seats.findIndex((seat) => seat.holder === token)
     const players: PartyPlayer[] = state.players.map(({ name, device, online }) => ({ name, guest: device === 'guest', online }))
@@ -130,7 +130,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
   function changed() {
     state = compute()
     peers.forEach((token, peer) => reply(peer, { type: 'snapshot', snapshot: snapshotFor(token) }))
-    subscribers.forEach((listener) => listener())
+    listeners.notify()
   }
 
   const taken = (name: string, except?: number) => seats.some((seat, i) => i !== except && sameName(seat.name, name))
@@ -148,16 +148,8 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
   }
 
   const unsubscribe = [
-    link.onMessage((peer, raw) => {
-      const parsed = parseGuestMessage(raw)
-      if (!parsed.ok) {
-        if (parsed.error === 'versionMismatch') reply(peer, { type: 'versionMismatch', version: PROTOCOL_VERSION })
-        return
-      }
-      const { message } = parsed
-      const reason = message.type === 'join' ? join(peer, message.name, message.token) : 'notJoined'
-      if (reason) reply(peer, { type: 'rejected', reason })
-    }),
+    // Only joining makes sense before the match.
+    onGuestMessages(link, (peer, message) => (message.type === 'join' ? join(peer, message.name, message.token) : 'notJoined')),
     link.onDisconnect((peer) => {
       if (peers.delete(peer)) changed()
     }),
@@ -177,10 +169,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
 
   return {
     getState: () => state,
-    subscribe(listener) {
-      subscribers.add(listener)
-      return () => void subscribers.delete(listener)
-    },
+    subscribe: listeners.subscribe,
     addPlayer(name) {
       if (name.trim() === '' || taken(name) || seats.length >= MAX_PLAYERS) return false
       seats = [...seats, { name: name.trim(), holder: null }]
@@ -194,7 +183,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
       dropHolder(seat.holder)
       changed()
     },
-    link(guest, to) {
+    linkGuest(guest, to) {
       const from = seats[guest]
       const target = seats[to]
       if (!from || !target || deviceOf(from.holder) !== 'guest' || target.holder !== null) return

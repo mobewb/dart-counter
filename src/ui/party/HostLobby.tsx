@@ -3,7 +3,7 @@ import { MAX_PLAYERS, MAX_TEAMS } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
 import { hostedLobby, openLobbyRoom, savedLobby } from '../../application/party/hosting'
-import type { AdminRefusal, Handover, HostLobby as Lobby, HostLobbyState, LobbyPlayer } from '../../application/party/lobby'
+import { adminOf, type AdminRefusal, type Handover, type HostLobbyState, type LobbyPlayer, type PartyLobby } from '../../application/party/lobby'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyTransport } from '../../application/party/transport'
 import { useI18n } from '../i18n'
@@ -12,14 +12,14 @@ import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '.
 import { useWakeLock } from '../wake-lock'
 import { QrCode } from './QrCode'
 
-type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: Lobby }
+type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: PartyLobby }
 
 /**
  * Opens a room under a fresh code and runs its lobby, until the screen goes;
  * after a reload, the same room again, with its players. Or runs the lobby
  * the party came back to.
  */
-function useLobby(transport: PartyTransport, store: PartyStore, admin: string, reopened?: Lobby): [Opening, () => void] {
+function useLobby(transport: PartyTransport, store: PartyStore, admin: string, reopened?: PartyLobby): [Opening, () => void] {
   const [opening, setOpening] = useState<Opening>(reopened ? { status: 'open', lobby: reopened } : { status: 'opening' })
   const [attempt, setAttempt] = useState(0)
   // The admin's name when the room opens; later changes go through the lobby.
@@ -28,7 +28,7 @@ function useLobby(transport: PartyTransport, store: PartyStore, admin: string, r
     // The party's own lobby, after a match: the app closes it when the party ends.
     if (reopened) return
     let active = true
-    let lobby: Lobby | undefined
+    let lobby: PartyLobby | undefined
     setOpening({ status: 'opening' })
     openLobbyRoom(transport, store)
       .then(({ link, restore }) => {
@@ -55,7 +55,7 @@ export interface PartyStart extends Handover {
 
 /** The lobby a party goes back to after a match, for a rematch. */
 export interface Reopened {
-  lobby: Lobby
+  lobby: PartyLobby
   admin: string | null
 }
 
@@ -76,10 +76,10 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
   const { t } = useI18n()
   // After a reload, the admin as they were in the saved lobby.
   const [saved] = useState(() => savedLobby(store))
-  const savedAdmin = saved?.players.find((p) => p.device === 'host')?.name
+  const savedAdmin = saved ? adminOf(saved.players) : null
   const [admin] = useState(() => reopened?.admin ?? savedAdmin ?? store.names()[0] ?? t('host'))
   const [opening, retry] = useLobby(transport, store, admin, reopened?.lobby)
-  const playing = reopened ? reopened.admin !== null : saved ? savedAdmin !== undefined : true
+  const playing = reopened ? reopened.admin !== null : saved ? savedAdmin !== null : true
   // A sleeping host would drop every guest.
   useWakeLock(true)
   const game = useGameSettings(initial)
@@ -104,7 +104,7 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
   )
 }
 
-function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: Lobby; store: PartyStore; admin: string; playing: boolean; game: GameSettings; onStart: (start: PartyStart) => void }) {
+function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: PartyLobby; store: PartyStore; admin: string; playing: boolean; game: GameSettings; onStart: (start: PartyStart) => void }) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
   const roster = useRoster(state.players.map((p) => p.name))
@@ -117,8 +117,7 @@ function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: Lob
     } catch {
       return setCannotStart(true)
     }
-    const admin = state.players.find((player) => player.device === 'host')?.name ?? null
-    onStart({ setup, bindings: state.bindings, admin, ...lobby.release() })
+    onStart({ setup, bindings: state.bindings, admin: adminOf(state.players), ...lobby.release() })
   }
   return (
     <>
@@ -201,7 +200,7 @@ function useRoster(names: string[]) {
 type Roster = ReturnType<typeof useRoster>
 
 interface PlayersProps {
-  lobby: Lobby
+  lobby: PartyLobby
   state: HostLobbyState
   admin: string
   playing: boolean
@@ -260,7 +259,7 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster, onName }: P
             free={state.players.filter((p) => p.device === null).map((p) => p.name)}
             onMove={(to) => lobby.movePlayer(i, to)}
             onRemove={() => lobby.removePlayer(i)}
-            onLink={(to) => lobby.link(i, names.indexOf(to))}
+            onLink={(to) => lobby.linkGuest(i, names.indexOf(to))}
             onTeam={() => cycle(i)}
             label={fill}
           />

@@ -86,7 +86,7 @@ describe('the host lobby', () => {
     const { host, join } = await lobby()
     host.addPlayer('Cid')
     const guest = await join('Cidou')
-    host.link(2, 1)
+    host.linkGuest(2, 1)
     await settle()
     expect(host.getState().players).toEqual([
       { name: 'Max', device: 'host', online: true },

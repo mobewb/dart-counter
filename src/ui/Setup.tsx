@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_TEAMS } from '../application/match-setup'
+import { MAX_PLAYERS, MAX_TEAMS } from '../application/match-setup'
 import { modules, type MatchSetup, type Sides } from '../application/modes'
 import type { Settings } from '../infrastructure/preferences'
 import { useCelebrate, useTaps } from './celebrate'
@@ -150,7 +150,7 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
         <section className="card">
           <div className="card__row">
             <h2>{t('players')}</h2>
-            <Stepper label={t('players')} value={names.length} min={1} max={8} onChange={resize} />
+            <Stepper label={t('players')} value={names.length} min={1} max={MAX_PLAYERS} onChange={resize} />
           </div>
           <div className="names">
             {names.map((name, i) => (

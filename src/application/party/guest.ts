@@ -3,6 +3,7 @@ import { openMatch, type Match } from '../match'
 import type { MatchRepository } from '../match-repository'
 import { toMatchSetup } from '../modes'
 import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
+import { createListeners } from './service'
 import type { GuestLink, Unsubscribe } from './transport'
 
 /**
@@ -95,10 +96,10 @@ export function guestParty(first: GuestLink, { name, token, repository, now = Da
       }).catch(() => {})
     }
   }
-  const subscribers = new Set<() => void>()
+  const listeners = createListeners()
   const update = (patch: Partial<GuestPartyState>) => {
     state = { ...state, ...patch }
-    subscribers.forEach((listener) => listener())
+    listeners.notify()
   }
   const send = (message: GuestMessage) => link.send(toWire(message))
 
@@ -162,10 +163,7 @@ export function guestParty(first: GuestLink, { name, token, repository, now = Da
 
   return {
     getState: () => state,
-    subscribe(listener) {
-      subscribers.add(listener)
-      return () => void subscribers.delete(listener)
-    },
+    subscribe: listeners.subscribe,
     join,
     throwDart: (dart) => send({ type: 'throw', dart }),
     undo: () => send({ type: 'undo' }),
