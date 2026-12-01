@@ -1,0 +1,173 @@
+import type { Bindings } from './bindings'
+import { PROTOCOL_VERSION, parseGuestMessage, toWire, type HostMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
+import type { HostLink, PeerId, Unsubscribe } from './transport'
+
+/** A player of the lobby, as the admin sees it. */
+export interface LobbyPlayer {
+  name: string
+  /** Whose phone enters this player's darts: the host's (the admin), a guest's, or none yet (the admin does). */
+  device: 'host' | 'guest' | null
+  /** The phone is connected: always for the host, never for no device. */
+  online: boolean
+}
+
+export interface HostLobbyState {
+  code: string
+  /** In throwing order. */
+  players: LobbyPlayer[]
+  /** Which player each guest's phone plays as, to hand over to the match. */
+  bindings: Bindings
+}
+
+/** The admin's lobby: guests add themselves, the admin arranges the players. */
+export interface HostLobby {
+  getState(): HostLobbyState
+  /** Calls `listener` after every change; for React's useSyncExternalStore. */
+  subscribe(listener: () => void): Unsubscribe
+  /** Adds a player with no device; false if the name is taken. */
+  addPlayer(name: string): boolean
+  /** Removes a player; a guest's phone is dropped. */
+  removePlayer(player: number): void
+  /** Gives the guest's phone of player `guest` the player `to`, who has no device; the guest's own entry goes. */
+  link(guest: number, to: number): void
+  movePlayer(from: number, to: number): void
+  /** "I'm playing": puts the admin in the players under `name`, or takes them out (null). False if the name is taken. */
+  setAdmin(name: string | null): boolean
+  /** Stops answering on the link, which stays open: the match takes it over. */
+  release(): void
+  /** Ends the party: every guest is disconnected and the room code freed. */
+  close(): void
+}
+
+interface Seat {
+  name: string
+  /** The guest's player token, or 'host' for the admin, or null for no device. */
+  holder: string | null
+}
+
+const HOST = 'host'
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+
+/**
+ * Runs the lobby of a party over `link`: guests join by name (unique in the
+ * party), and every phone gets the player list after each change.
+ */
+export function hostLobby(link: HostLink, { admin }: { admin: string | null }): HostLobby {
+  let seats: Seat[] = admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
+  /** Joined guests' phones, by the token they joined with. */
+  const peers = new Map<PeerId, string>()
+  const subscribers = new Set<() => void>()
+
+  const isOnline = (holder: string | null) => holder === HOST || (holder !== null && [...peers.values()].includes(holder))
+  const deviceOf = (holder: string | null) => (holder === HOST ? 'host' : holder === null ? null : 'guest')
+  const bindingsOf = (): Bindings => Object.fromEntries(seats.flatMap((seat, player) => (seat.holder && seat.holder !== HOST ? [[seat.holder, player]] : [])))
+  const compute = (): HostLobbyState => ({
+    code: link.code,
+    players: seats.map(({ name, holder }) => ({ name, device: deviceOf(holder), online: isOnline(holder) })),
+    bindings: bindingsOf(),
+  })
+  let state = compute()
+
+  const reply = (peer: PeerId, message: HostMessage) => link.send(peer, toWire(message))
+  const snapshotFor = (token: string): PartySnapshot => {
+    const you = seats.findIndex((seat) => seat.holder === token)
+    const players: PartyPlayer[] = state.players.map(({ name, device, online }) => ({ name, guest: device === 'guest', online }))
+    return { match: null, players, you: you < 0 ? null : you }
+  }
+
+  function changed() {
+    state = compute()
+    peers.forEach((token, peer) => reply(peer, { type: 'snapshot', snapshot: snapshotFor(token) }))
+    subscribers.forEach((listener) => listener())
+  }
+
+  const taken = (name: string, except?: number) => seats.some((seat, i) => i !== except && sameName(seat.name, name))
+
+  function join(peer: PeerId, name: string, token: string): RejectReason | undefined {
+    if (!seats.some((seat) => seat.holder === token)) {
+      const same = seats.findIndex((seat) => sameName(seat.name, name))
+      if (same >= 0 && seats[same]!.holder !== null) return 'nameTaken'
+      if (same >= 0) seats = seats.map((seat, i) => (i === same ? { ...seat, holder: token } : seat))
+      else seats = [...seats, { name: name.trim(), holder: token }]
+    }
+    peers.set(peer, token)
+    changed()
+    return undefined
+  }
+
+  const unsubscribe = [
+    link.onMessage((peer, raw) => {
+      const parsed = parseGuestMessage(raw)
+      if (!parsed.ok) {
+        if (parsed.error === 'versionMismatch') reply(peer, { type: 'versionMismatch', version: PROTOCOL_VERSION })
+        return
+      }
+      const { message } = parsed
+      const reason = message.type === 'join' ? join(peer, message.name, message.token) : 'notJoined'
+      if (reason) reply(peer, { type: 'rejected', reason })
+    }),
+    link.onDisconnect((peer) => {
+      if (peers.delete(peer)) changed()
+    }),
+  ]
+
+  const dropHolder = (holder: string | null) => {
+    peers.forEach((token, peer) => {
+      if (token !== holder) return
+      peers.delete(peer)
+      link.disconnect(peer)
+    })
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      subscribers.add(listener)
+      return () => void subscribers.delete(listener)
+    },
+    addPlayer(name) {
+      if (name.trim() === '' || taken(name)) return false
+      seats = [...seats, { name: name.trim(), holder: null }]
+      changed()
+      return true
+    },
+    removePlayer(player) {
+      const seat = seats[player]
+      if (!seat || seat.holder === HOST) return
+      seats = seats.filter((_, i) => i !== player)
+      dropHolder(seat.holder)
+      changed()
+    },
+    link(guest, to) {
+      const from = seats[guest]
+      const target = seats[to]
+      if (!from || !target || deviceOf(from.holder) !== 'guest' || target.holder !== null) return
+      seats = seats.flatMap((seat, i) => (i === guest ? [] : i === to ? [{ ...seat, holder: from.holder }] : [seat]))
+      changed()
+    },
+    movePlayer(from, to) {
+      const seat = seats[from]
+      if (!seat || to < 0 || to >= seats.length || from === to) return
+      const rest = seats.filter((_, i) => i !== from)
+      seats = [...rest.slice(0, to), seat, ...rest.slice(to)]
+      changed()
+    },
+    setAdmin(name) {
+      const at = seats.findIndex((seat) => seat.holder === HOST)
+      if (name === null) {
+        if (at >= 0) (seats = seats.filter((_, i) => i !== at)), changed()
+        return true
+      }
+      if (name.trim() === '' || taken(name, at)) return false
+      seats = at >= 0 ? seats.map((seat, i) => (i === at ? { ...seat, name: name.trim() } : seat)) : [{ name: name.trim(), holder: HOST }, ...seats]
+      changed()
+      return true
+    },
+    release: () => unsubscribe.forEach((stop) => stop()),
+    close: () => {
+      unsubscribe.forEach((stop) => stop())
+      link.close()
+    },
+  }
+}

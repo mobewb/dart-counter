@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest'
 // The in-memory transport is the port's test double, as fake-indexeddb is the repository's.
 import { createMemoryTransport } from '../../infrastructure/party/memory-transport'
-import { drawRoomCode, openRoom } from './room-code'
+import { drawRoomCode, openRoom, readRoomCode } from './room-code'
 import { isTransportError } from './transport'
 
 /** A random source returning the given values in turn. */
 const sequence = (...values: number[]) => () => values.shift() ?? 0
+
+describe('readRoomCode', () => {
+  it('reads a typed code in any case, ignoring spaces and dashes', () => {
+    expect(readRoomCode(' abc-23 4 ')).toBe('ABC234')
+  })
+
+  it('reads nothing from a code of the wrong length or with a misreadable character', () => {
+    expect(readRoomCode('ABC23')).toBeUndefined()
+    expect(readRoomCode('ABC2345')).toBeUndefined()
+    expect(readRoomCode('ABC1O4')).toBeUndefined()
+  })
+})
 
 describe('drawRoomCode', () => {
   it('draws 6 characters from an alphabet without 0, O, 1, I or L', () => {

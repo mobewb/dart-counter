@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
-import { DEFAULT_SETTINGS, loadEggs, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import { DEFAULT_SETTINGS, loadEggs, loadPartyNames, partyToken, rememberPartyName, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
@@ -72,5 +72,29 @@ describe('preferences', () => {
     expect(loadLanguage(['en', 'fr'], failingStore)).toBeUndefined()
     expect(loadLastSetup(failingStore)).toBeUndefined()
     expect(loadSettings(failingStore)).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+describe('party preferences', () => {
+  it('keeps one player token per device, made on first use', () => {
+    const store = memoryStore()
+    const token = partyToken(store)
+    expect(token).toMatch(/^[0-9a-f-]{36}$/)
+    expect(partyToken(store)).toBe(token)
+    expect(partyToken(memoryStore())).not.toBe(token)
+  })
+
+  it('still gives a token where storage is blocked', () => {
+    expect(partyToken(failingStore)).not.toBe('')
+  })
+
+  it('remembers the names used in parties, the latest first, without repeats', () => {
+    const store = memoryStore()
+    expect(loadPartyNames(store)).toEqual([])
+    rememberPartyName('Ann', store)
+    rememberPartyName('Bob', store)
+    rememberPartyName(' ann ', store)
+    expect(loadPartyNames(store)).toEqual(['ann', 'Bob'])
+    expect(loadPartyNames(failingStore)).toEqual([])
   })
 })

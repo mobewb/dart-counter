@@ -97,3 +97,33 @@ export function loadEggs(store = defaultStore()): string[] {
 export function saveEggs(eggs: readonly string[], store = defaultStore()): void {
   write(store, EGGS, JSON.stringify(eggs))
 }
+
+const PARTY_TOKEN = `${STORAGE_NAME}:party-token`
+const PARTY_NAMES = `${STORAGE_NAME}:party-names`
+const MAX_PARTY_NAMES = 5
+
+/** This device's player token in parties: joining again with it gives back the same player. Made on first use. */
+export function partyToken(store = defaultStore()): string {
+  const saved = read(store, PARTY_TOKEN)
+  if (saved) return saved
+  const token = crypto.randomUUID()
+  write(store, PARTY_TOKEN, token)
+  return token
+}
+
+/** The names this device joined or hosted parties under, the latest first. */
+export function loadPartyNames(store = defaultStore()): string[] {
+  try {
+    const saved: unknown = JSON.parse(read(store, PARTY_NAMES) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((name): name is string => typeof name === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function rememberPartyName(name: string, store = defaultStore()): void {
+  const trimmed = name.trim()
+  if (!trimmed) return
+  const others = loadPartyNames(store).filter((known) => known.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())
+  write(store, PARTY_NAMES, JSON.stringify([trimmed, ...others].slice(0, MAX_PARTY_NAMES)))
+}

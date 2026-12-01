@@ -11,6 +11,12 @@ export function drawRoomCode(random: () => number = Math.random): string {
   return Array.from({ length: LENGTH }, () => ALPHABET[Math.floor(random() * ALPHABET.length)]).join('')
 }
 
+/** The room code someone typed or an invite link carried, whatever its case, spaces or dashes; undefined if it is not one. */
+export function readRoomCode(input: string): string | undefined {
+  const code = input.replace(/[\s-]/g, '').toUpperCase()
+  return code.length === LENGTH && [...code].every((c) => ALPHABET.includes(c)) ? code : undefined
+}
+
 interface OpenRoom {
   /** The code this host held before a reload, to take back rather than draw a new one. */
   reclaim?: string
