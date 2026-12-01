@@ -38,6 +38,9 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Guest** | A phone that joined a party, bound to one player. It sends intents (join, throw a dart, undo its own dart) that the host accepts or rejects; it never changes the match itself. | Guest / Invité |
 | **Spectator** | A phone that joined after the player list was locked: it follows the match read-only and saves nothing to its history. | Spectator / Spectateur |
 | **Room code** | The 6-character code (no 0/O, 1/I/L) a guest uses to find the host's party, by QR code, link or typing it. | Room code / Code de la partie |
+| **Player token** | A random id each phone keeps for parties. Joining again with it (a reload, the link opened again) gives a guest back the same player; only the host sees it. | — |
+| **Offline** | A guest whose phone lost its connection to the host. Its player stays in the match; the admin can enter their darts until the phone is back. | Offline / Hors ligne |
+| **Waiting for host** | What a guest's phone shows while the host is unreachable (e.g. reloading): no darts can be entered, and it carries on once the host is back. | Waiting for host… / En attente de l'hôte… |
 
 ## X01
 
