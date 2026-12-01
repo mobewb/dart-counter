@@ -1,0 +1,52 @@
+/**
+ * The party transport port: how the host and its guests' phones reach each
+ * other. Messages are opaque here (`unknown`); the protocol reads them.
+ * Adapters live in infrastructure: an in-memory/BroadcastChannel fake for
+ * tests, PeerJS for real phones.
+ */
+
+/** An opaque id the transport gives each guest connection. A reconnecting guest gets a new one. */
+export type PeerId = string
+
+export type Unsubscribe = () => void
+
+/** The host's end of a room. */
+export interface HostLink {
+  readonly code: string
+  send(peer: PeerId, message: unknown): void
+  onConnect(listener: (peer: PeerId) => void): Unsubscribe
+  onMessage(listener: (peer: PeerId, message: unknown) => void): Unsubscribe
+  onDisconnect(listener: (peer: PeerId) => void): Unsubscribe
+  /** Drops one guest's connection. */
+  disconnect(peer: PeerId): void
+  /** Ends the room: every guest is disconnected and the code is free again. */
+  close(): void
+}
+
+/** A guest's connection to a host. */
+export interface GuestLink {
+  send(message: unknown): void
+  onMessage(listener: (message: unknown) => void): Unsubscribe
+  /** The host closed the room, dropped this guest, or became unreachable. */
+  onDisconnect(listener: () => void): Unsubscribe
+  close(): void
+}
+
+export interface PartyTransport {
+  /** Opens a room under `code`. Fails with `roomTaken` if another host holds it. */
+  host(code: string): Promise<HostLink>
+  /** Connects to the room under `code`. Fails with `unreachable` if no host answers. */
+  join(code: string): Promise<GuestLink>
+}
+
+export type TransportFailure = 'roomTaken' | 'unreachable'
+
+export type TransportError = Error & { failure: TransportFailure }
+
+export function transportError(failure: TransportFailure): TransportError {
+  return Object.assign(new Error(`Party transport: ${failure}`), { failure })
+}
+
+export function isTransportError(error: unknown, failure?: TransportFailure): error is TransportError {
+  return error instanceof Error && 'failure' in error && (failure === undefined || error.failure === failure)
+}
