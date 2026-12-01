@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Played } from '../../application/achievements'
-import { loadHistory } from '../../application/history'
 import type { MatchRepository } from '../../application/match-repository'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { PartyMatchHost } from '../../application/party/host'
@@ -11,6 +10,7 @@ import type { Settings } from '../../infrastructure/preferences'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
+import { usePast } from '../use-past'
 import { useWakeLock } from '../wake-lock'
 import { playerStatus } from './player-status'
 
@@ -147,20 +147,6 @@ function useTurnBuzz(myTurn: boolean) {
   }, [myTurn])
 }
 
-/** This phone's history before the match `matchId`, once loaded: to tell what it unlocks. */
-function usePast(repository: MatchRepository, matchId: string | null) {
-  const [past, setPast] = useState<Played[]>()
-  useEffect(() => {
-    let active = true
-    setPast(undefined)
-    loadHistory(repository)
-      .then((history) => active && setPast(history.filter((m) => m.id !== matchId)))
-      .catch(() => active && setPast([]))
-    return () => void (active = false)
-  }, [repository, matchId])
-  return past
-}
-
 interface GuestProps {
   guest: GuestParty
   /** This phone's history: the guest's party matches are kept there (see guestParty). */
@@ -185,7 +171,8 @@ export function GuestMatchScreen({ guest, repository, store, state, onLeave }: G
     setSound(!sound)
     store.saveSound(!sound)
   }
-  const past = usePast(repository, matchId)
+  // A spectator unlocks nothing: no history to load.
+  const past = usePast(repository, matchId, you !== null)
   // While the host is away, nothing this phone enters would count.
   const away = state.status === 'waitingForHost'
   const myTurn = !away && you !== null && mayThrow(match, you)
@@ -224,7 +211,7 @@ export function GuestMatchScreen({ guest, repository, store, state, onLeave }: G
       canUndo={!away && you !== null && mayUndo(match, you)}
       exit={LEAVE_PARTY}
       status={status}
-      past={you === null ? undefined : past}
+      past={past}
       unlocksOf={you ?? undefined}
       settings={{ caller: sound, haptics: sound }}
       onExit={onLeave}
