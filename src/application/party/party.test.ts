@@ -218,13 +218,54 @@ describe('removing a player mid-match', () => {
     expect(bob.getState().match?.darts).toEqual([s(1)])
   })
 
-  it('makes the removed phone a spectator if it comes back', async () => {
+  it('tells the removed phone again that it was removed if it comes back', async () => {
     const { host, join } = await party()
     await join('Ann')
     host.removePlayer(0)
     await settle()
     const back = await join('Ann')
-    expect(back.getState()).toMatchObject({ status: 'joined', you: null })
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+  })
+
+  it('tells a phone removed while it was offline that it was removed, once back', async () => {
+    const { host, join } = await party()
+    const ann = await join('Ann')
+    ann.close()
+    await settle()
+    host.removePlayer(0)
+    const back = await join('Ann')
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
+    expect(host.getState().removed).toEqual({ 'token-Ann': 'match' })
+  })
+
+  it('keeps the removed phone out of the lobby of the rematch, its player kept with no phone', async () => {
+    const { host, join } = await party()
+    await join('Ann')
+    host.removePlayer(0)
+    const { match, bindings, removed } = host.getState()
+    const lobby = hostLobby(host.toLobby().link, { admin: null, roster: { names: match.setup.names, bindings, guests: new Map() }, removed })
+    const back = await join('Ann')
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
+    expect(lobby.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
+  })
+})
+
+describe('a phone removed in the lobby', () => {
+  it('stays out of the match the lobby starts', async () => {
+    const transport = createMemoryTransport()
+    const lobby = hostLobby(await transport.host(CODE), { admin: 'Max' })
+    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    ann.close()
+    await settle()
+    lobby.removePlayer(1)
+    const { link, guests, removed } = lobby.release()
+    const setup = startMatch({ mode: 'clock', names: ['Max'], options: {} })
+    hostParty(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), guests, removed })
+    const back = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
   })
 })
 

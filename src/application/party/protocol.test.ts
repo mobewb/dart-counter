@@ -47,7 +47,8 @@ describe('host messages', () => {
   })
 
   it('reads the admin removing the guest, ending the party, and a full party', () => {
-    expect(parseHostMessage(toWire({ type: 'removed' }))).toEqual({ ok: true, message: { type: 'removed' } })
+    expect(parseHostMessage(toWire({ type: 'removed', from: 'match' }))).toEqual({ ok: true, message: { type: 'removed', from: 'match' } })
+    expect(parseHostMessage({ v, type: 'removed', from: 'elsewhere' })).toEqual({ ok: false, error: 'malformed' })
     expect(parseHostMessage(toWire({ type: 'partyEnded' }))).toEqual({ ok: true, message: { type: 'partyEnded' } })
     expect(parseHostMessage({ v, type: 'rejected', reason: 'partyFull' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'partyFull' } })
   })

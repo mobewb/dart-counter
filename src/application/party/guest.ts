@@ -2,7 +2,7 @@ import type { Dart } from '../../domain'
 import { openMatch, type Match } from '../match'
 import type { MatchRepository } from '../match-repository'
 import { toMatchSetup } from '../modes'
-import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
+import { parseHostMessage, toWire, type GuestMessage, type PartyPlayer, type PartySnapshot, type RejectReason, type RemovedFrom } from './protocol'
 import { createListeners } from './service'
 import type { GuestLink, Unsubscribe } from './transport'
 
@@ -28,6 +28,8 @@ export interface GuestPartyState {
   you: number | null
   /** Why the host turned down this guest's last intent; cleared by the next snapshot. */
   rejection: RejectReason | null
+  /** Once removed: whether from the lobby (off the players) or the match (still in it); else null. */
+  removedFrom: RemovedFrom | null
 }
 
 /** A guest's phone in a party. It sends intents, never state. */
@@ -59,7 +61,7 @@ interface Options {
   retryEvery?: number
 }
 
-const initial: GuestPartyState = { status: 'joining', matchId: null, match: null, players: [], you: null, rejection: null }
+const initial: GuestPartyState = { status: 'joining', matchId: null, match: null, players: [], you: null, rejection: null, removedFrom: null }
 
 /** Replays a snapshot's dart log through the mode modules; undefined if it cannot be replayed. */
 function replay(snapshot: PartySnapshot): Pick<GuestPartyState, 'matchId' | 'match'> | undefined {
@@ -120,7 +122,7 @@ export function guestParty(first: GuestLink, { name, token, repository, now = Da
       }
       const { message } = parsed
       if (message.type === 'versionMismatch') update({ status: 'outdated' })
-      else if (message.type === 'removed') update({ status: 'removed' })
+      else if (message.type === 'removed') update({ status: 'removed', removedFrom: message.from })
       else if (message.type === 'partyEnded') update({ status: 'ended' })
       else if (message.type === 'rejected') update({ rejection: message.reason })
       else if (message.snapshot.match === null && message.snapshot.you === null && state.match !== null) {

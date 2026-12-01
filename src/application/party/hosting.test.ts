@@ -6,7 +6,7 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
-import { hostMatch, reopenHostedMatch } from './hosting'
+import { hostedLobby, hostMatch, openLobbyRoom, reopenHostedMatch } from './hosting'
 
 function memoryRepository(): MatchRepository {
   let current: CurrentMatch | undefined
@@ -62,12 +62,12 @@ describe('a hosted match over a reload', () => {
     expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 0 })
   })
 
-  it('does not give a removed phone its player back after a reload', async () => {
+  it('does not take a removed phone back after a reload', async () => {
     const { party, join, reload } = await hostedMatch()
     party.removePlayer(0)
     const reopened = await reload()
     expect(reopened?.party.getState().bindings).toEqual({ 'token-Bob': 1 })
-    expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: null })
+    expect((await join('Ann')).getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
     expect((await join('Bob')).getState().you).toBe(1)
   })
 
@@ -82,5 +82,27 @@ describe('a hosted match over a reload', () => {
     const unreachable = { host: vi.fn(() => Promise.reject(new Error('unreachable'))), join: vi.fn() }
     expect(await reopenHostedMatch(unreachable, store, { repository: memoryRepository(), current: newCurrentMatch(clock, 0, 'm1') })).toBeNull()
     expect(store.hosted()).toBeUndefined()
+  })
+})
+
+describe('a hosted lobby over a reload', () => {
+  it('keeps out a phone the admin removed while it was offline', async () => {
+    const transport = createMemoryTransport()
+    const store = createLocalPartyStore(memoryStorage())
+    const first = await openLobbyRoom(transport, store)
+    const lobby = hostedLobby(first.link, store, { admin: 'Max' })
+    const ann = guestParty(await transport.join(first.link.code), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    ann.close()
+    await settle()
+    lobby.removePlayer(1)
+    first.link.close()
+
+    const { link, restore } = await openLobbyRoom(transport, store)
+    const after = hostedLobby(link, store, { admin: 'Max', restore })
+    const back = guestParty(await transport.join(link.code), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
+    expect(after.getState().players.map((p) => p.name)).toEqual(['Max'])
   })
 })

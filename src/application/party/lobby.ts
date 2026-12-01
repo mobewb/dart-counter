@@ -1,5 +1,5 @@
 import { MAX_PLAYERS } from '../match-setup'
-import { sameName, tokenOf, type Bindings } from './bindings'
+import { sameName, tokenOf, type Bindings, type Removed } from './bindings'
 import type { PartyPlayer, PartySnapshot, RejectReason } from './protocol'
 import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
@@ -22,6 +22,8 @@ export interface HostLobbyState {
   players: LobbyPlayer[]
   /** Which player each guest's phone plays as, to hand over to the match. */
   bindings: Bindings
+  /** The phones the admin removed: they stay out for the life of the party. */
+  removed: Removed
 }
 
 /** The admin's lobby: guests add themselves, the admin arranges the players. */
@@ -51,7 +53,7 @@ export interface PartyLobby {
 export const adminOf = (players: readonly LobbyPlayer[]): string | null => players.find((player) => player.device === 'host')?.name ?? null
 
 /** What a host keeps of its lobby to open it again after a reload. */
-export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings'>
+export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings' | 'removed'>
 
 /** The lobby's seats as they were before a reload; the guests' phones join again with their tokens. */
 function savedSeats({ players, bindings }: SavedLobby): Seat[] {
@@ -63,6 +65,8 @@ export interface Handover {
   link: HostLink
   /** The guests' phones joined, by connection, with the player token each joined with. */
   guests: ReadonlyMap<PeerId, string>
+  /** The phones the admin removed so far: they stay out. */
+  removed: Removed
 }
 
 interface Seat {
@@ -85,13 +89,15 @@ interface LobbyOptions {
   /** The admin's name if they play, else null. */
   admin: string | null
   /** The party of the match just played: its players and guests' phones are kept. */
-  roster?: Omit<Roster, 'link'>
+  roster?: Omit<Roster, 'link' | 'removed'>
   /** The lobby the host had before a reload; the guests' phones join again with their tokens. */
   restore?: SavedLobby
+  /** The phones the admin removed earlier in the party (see HostLobbyState.removed). */
+  removed?: Removed
 }
 
 /** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
-function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests'>, admin: string | null): Seat[] {
+function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests' | 'removed'>, admin: string | null): Seat[] {
   return names.map((name, player) => ({
     name,
     holder: tokenOf(bindings, player) ?? (admin !== null && sameName(name, admin) ? HOST : null),
@@ -103,10 +109,11 @@ function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests'>, admin: st
  * party), and every phone gets the player list after each change. With
  * `restore`, it is the lobby the host had before a reload.
  */
-export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptions): PartyLobby {
+export function hostLobby(link: HostLink, { admin, roster, restore, removed: removedBefore = restore?.removed ?? {} }: LobbyOptions): PartyLobby {
   let seats: Seat[] = restore ? savedSeats(restore) : roster ? seatsOf(roster, admin) : admin === null ? [] : [{ name: admin.trim(), holder: HOST }]
   /** Joined guests' phones, by the token they joined with. */
   const peers = new Map<PeerId, string>(roster?.guests)
+  let removed = removedBefore
   const listeners = createListeners()
   let released = false
 
@@ -117,6 +124,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
     code: link.code,
     players: seats.map(({ name, holder }) => ({ name, device: deviceOf(holder), online: isOnline(holder) })),
     bindings: bindingsOf(),
+    removed,
   })
   let state = compute()
 
@@ -136,6 +144,13 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
   const taken = (name: string, except?: number) => seats.some((seat, i) => i !== except && sameName(seat.name, name))
 
   function join(peer: PeerId, name: string, token: string): RejectReason | undefined {
+    // Removed while offline, or back after being removed: it stays out.
+    const from = removed[token]
+    if (from) {
+      reply(peer, { type: 'removed', from })
+      link.disconnect(peer)
+      return undefined
+    }
     // A player with no device is the admin's to link to a phone: a guest cannot take them by name.
     if (!seats.some((seat) => seat.holder === token)) {
       if (taken(name)) return 'nameTaken'
@@ -162,7 +177,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
     peers.forEach((token, peer) => {
       if (token !== holder) return
       peers.delete(peer)
-      reply(peer, { type: 'removed' })
+      reply(peer, { type: 'removed', from: 'lobby' })
       link.disconnect(peer)
     })
   }
@@ -180,6 +195,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
       const seat = seats[player]
       if (!seat || seat.holder === HOST) return
       seats = seats.filter((_, i) => i !== player)
+      if (seat.holder !== null && seat.holder !== HOST) removed = { ...removed, [seat.holder]: 'lobby' }
       dropHolder(seat.holder)
       changed()
     },
@@ -212,7 +228,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
     release() {
       released = true
       unsubscribe.forEach((stop) => stop())
-      return { link, guests: new Map(peers) }
+      return { link, guests: new Map(peers), removed }
     },
     close() {
       if (released) return

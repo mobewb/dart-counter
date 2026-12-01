@@ -37,6 +37,9 @@ export interface PartySnapshot {
 export type RejectReason = 'notJoined' | 'nameTaken' | 'partyFull' | 'notYourTurn' | 'invalidDart' | 'cannotUndo'
 const REJECT_REASONS: readonly string[] = ['notJoined', 'nameTaken', 'partyFull', 'notYourTurn', 'invalidDart', 'cannotUndo'] satisfies RejectReason[]
 
+/** Where the admin removed a guest's phone: the lobby takes its player off, the match keeps them. */
+export type RemovedFrom = 'lobby' | 'match'
+
 /** Intents: what a guest asks the host to do. Guests never send state. */
 export type GuestMessage =
   | { type: 'join'; name: string; token: string }
@@ -48,8 +51,11 @@ export type HostMessage =
   | { type: 'rejected'; reason: RejectReason }
   /** Sent to a device on another protocol version. Its shape never changes, so any version can read it. */
   | { type: 'versionMismatch'; version: number }
-  /** The admin removed this guest's player (in the lobby) or unbound their phone (mid-match); the host drops it next. */
-  | { type: 'removed' }
+  /**
+   * The admin removed this guest's player (in the lobby) or unbound their
+   * phone (mid-match), now or while it was offline; the host drops it next.
+   */
+  | { type: 'removed'; from: RemovedFrom }
   /** The admin ended the party; the host closes the room next. */
   | { type: 'partyEnded' }
 
@@ -130,12 +136,13 @@ export function parseHostMessage(value: unknown): Parsed<HostMessage> {
   if (isObject(value) && value.type === 'versionMismatch' && Number.isInteger(value.version)) {
     return ok({ type: 'versionMismatch', version: value.version as number })
   }
-  return parseWire<HostMessage>(value, ({ type, snapshot, reason }) => {
+  return parseWire<HostMessage>(value, ({ type, snapshot, reason, from }) => {
     if (type === 'snapshot') {
       const parsed = parseSnapshot(snapshot)
       return parsed && { type, snapshot: parsed }
     }
-    if (type === 'removed' || type === 'partyEnded') return { type }
+    if (type === 'removed') return from === 'lobby' || from === 'match' ? { type, from } : undefined
+    if (type === 'partyEnded') return { type }
     if (type === 'rejected') return typeof reason === 'string' && REJECT_REASONS.includes(reason) ? { type, reason: reason as RejectReason } : undefined
     return undefined
   })

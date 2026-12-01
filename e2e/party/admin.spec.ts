@@ -55,6 +55,22 @@ test.describe('the admin\'s controls', () => {
     await expect(partyMatch(bob!).yourTurn).toBeVisible()
   })
 
+  test('a guest removed mid-match while offline sees the removed screen once back, and then starts afresh', async ({ page, network }) => {
+    const { code, phones: [ann] } = await playParty(page, network, ['Ann'])
+    await ann!.goto('about:blank')
+    await expect(partyMatch(page).offline).toHaveText(/Offline: Ann/)
+    await adminPanel(page).open()
+    await adminPanel(page).remove('Ann')
+
+    await ann!.goto(`/#/join/${code}`)
+    await expect(ann!.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
+    await expect(ann!.getByText('The admin enters your darts from now on.')).toBeVisible()
+    await expect(adminPanel(page).player('Ann')).toContainText('No phone')
+    // The phone forgot the party: opening the link again asks for a name.
+    await ann!.reload()
+    await expect(ann!.getByRole('button', { name: 'Join', exact: true })).toBeVisible()
+  })
+
   test('a rematch takes every phone back to the lobby, where a new guest joins before it starts', async ({ page, network }) => {
     // The admin only hosts a 1-player Clock match, and scores it for Ann.
     const code = await hostParty(page, 'Max')
@@ -113,6 +129,25 @@ test.describe('the admin\'s lobby', () => {
     await expect(ann.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
     await expect(ann.getByText('The admin took you off the players before the match.')).toBeVisible()
     await expect(ann.getByText(/enters your darts/)).toHaveCount(0)
+    await expect(hostLobby(page).players).toHaveText([/Max/])
+  })
+
+  test('a guest removed from the lobby while offline sees the removed screen once back, and is not added again', async ({ page, network }) => {
+    const code = await hostParty(page, 'Max')
+    const ann = await network.phone()
+    await joinParty(ann, code, 'Ann')
+    await expect(hostLobby(page).player('Ann')).toContainText('Online')
+    await ann.goto('about:blank')
+    await expect(hostLobby(page).player('Ann')).toContainText('Offline')
+    await hostLobby(page).player('Ann').getByRole('button', { name: 'Remove Ann' }).click()
+
+    await ann.goto(`/#/join/${code}`)
+    await expect(ann.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
+    await expect(ann.getByText('The admin took you off the players before the match.')).toBeVisible()
+    await expect(hostLobby(page).players).toHaveText([/Max/])
+    // The phone forgot the party: opening the link again asks for a name.
+    await ann.reload()
+    await expect(ann.getByRole('button', { name: 'Join', exact: true })).toBeVisible()
     await expect(hostLobby(page).players).toHaveText([/Max/])
   })
 

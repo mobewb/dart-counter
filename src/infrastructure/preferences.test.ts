@@ -102,15 +102,21 @@ describe('party preferences', () => {
   it('keeps the party this phone hosts over a reload, until it ends', () => {
     const store = memoryStore()
     expect(loadHostedParty(store)).toBeUndefined()
-    const lobby = { code: 'ABC234', phase: 'lobby', players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }], bindings: { t: 1 } } satisfies HostedParty
+    const lobby = { code: 'ABC234', phase: 'lobby', players: [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: false }], bindings: { t: 1 }, removed: { gone: 'lobby' } } satisfies HostedParty
     saveHostedParty(lobby, store)
     expect(loadHostedParty(store)).toEqual(lobby)
-    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: 'Max' } satisfies HostedParty
+    const match = { code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, removed: { gone: 'match' }, admin: 'Max' } satisfies HostedParty
     saveHostedParty(match, store)
     expect(loadHostedParty(store)).toEqual(match)
     clearHostedParty(store)
     expect(loadHostedParty(store)).toBeUndefined()
     expect(loadHostedParty(failingStore)).toBeUndefined()
+  })
+
+  it('reads a hosted party saved before removed phones were kept as having none', () => {
+    const store = memoryStore()
+    store.setItem('dart-counter:hosted-party', JSON.stringify({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: null }))
+    expect(loadHostedParty(store)).toEqual({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, removed: {}, admin: null })
   })
 
   it('forgets a hosted party it cannot read', () => {

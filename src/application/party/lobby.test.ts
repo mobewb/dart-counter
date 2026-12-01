@@ -110,6 +110,21 @@ describe('the host lobby', () => {
     expect(host.getState().bindings).toEqual({ 'token-Bob': 1 })
   })
 
+  it('keeps out a guest removed while their phone was offline: back, it is told it was removed', async () => {
+    const { host, join, names } = await lobby()
+    const ann = await join('Ann')
+    ann.close()
+    await settle()
+    host.removePlayer(1)
+    const back = await join('Ann')
+    expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
+    expect(names()).toEqual(['Max'])
+    // Under another name too: the phone stays out for the life of the party.
+    const renamed = await join('Annie', 'token-Ann')
+    expect(renamed.getState().status).toBe('removed')
+    expect(names()).toEqual(['Max'])
+  })
+
   it('lets the admin reorder the players', async () => {
     const { host, join, names } = await lobby()
     const ann = await join('Ann')

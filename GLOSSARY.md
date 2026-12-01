@@ -49,7 +49,7 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Seat** | A place in the lobby's player list: a name, and whose phone enters its darts (the host's, a guest's, or none, the admin then does). | — |
 | **Roster** | The players of a party's match, in order, with their bindings: what the lobby starts the match with, and gets back after it. | — |
 | **Handover** | The lobby passing its open room and the guests' connected phones to the match when it starts; the match passes them back to the lobby after. | — |
-| **Removed player** | A player whose phone the admin took out of the party. In the lobby they leave the player list; mid-match they stay in it (the sides are locked) and the admin enters their darts. Their phone shows the removed screen. | You were removed from the party / Vous avez été retiré de la partie |
+| **Removed player** | A player whose phone the admin took out of the party. In the lobby they leave the player list; mid-match they stay in it (the sides are locked) and the admin enters their darts. Their phone shows the removed screen, once back if it was offline, and stays out of the party (the host keeps its player token) until the party ends. | You were removed from the party / Vous avez été retiré de la partie |
 | **End the party** | The admin closing the party: every guest is disconnected and sees "Party ended", and the room code is freed. Ending the *match* instead takes the party back to the lobby. | End the party / Terminer la partie |
 
 ## X01

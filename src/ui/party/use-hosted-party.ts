@@ -27,8 +27,8 @@ export function useHostedParty(repository: MatchRepository, store: PartyStore) {
     /** The party's match, opened again after a reload (see reopenHostedMatch). */
     resume: setMatch,
     /** The admin starts the match `current`: the party sends it to the guests. */
-    start({ link, guests, bindings, admin }: PartyStart, current: CurrentMatch) {
-      setMatch({ party: hostMatch(link, store, { repository, current, bindings, guests, admin }), admin })
+    start({ link, guests, removed, bindings, admin }: PartyStart, current: CurrentMatch) {
+      setMatch({ party: hostMatch(link, store, { repository, current, bindings, guests, removed, admin }), admin })
       setReopened(null)
       setHosting(false)
     },
