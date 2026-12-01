@@ -62,6 +62,15 @@ describe('a hosted match over a reload', () => {
     expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 0 })
   })
 
+  it('does not give a removed phone its player back after a reload', async () => {
+    const { party, join, reload } = await hostedMatch()
+    party.removePlayer(0)
+    const reopened = await reload()
+    expect(reopened?.party.getState().bindings).toEqual({ 'token-Bob': 1 })
+    expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: null })
+    expect((await join('Bob')).getState().you).toBe(1)
+  })
+
   it('is not reopened once the party ended', async () => {
     const { store, reload } = await hostedMatch()
     store.clearHosted()

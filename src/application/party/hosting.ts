@@ -65,7 +65,14 @@ interface MatchOptions {
  */
 export function hostMatch(link: HostLink, store: PartyStore, { repository, current, bindings, guests, admin }: MatchOptions): HostParty {
   const party = hostParty(link, { repository, current, bindings, guests })
-  store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings, admin })
+  const save = (bound: Bindings) => store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings: bound, admin })
+  save(bindings)
+  // Kept up to date whenever they change, e.g. a phone removed: a reload must not give it its player back.
+  let saved = party.getState().bindings
+  party.subscribe(() => {
+    const { bindings: now } = party.getState()
+    if (now !== saved) save((saved = now))
+  })
   return party
 }
 

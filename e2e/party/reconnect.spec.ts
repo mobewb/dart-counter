@@ -87,6 +87,21 @@ test.describe('reconnecting to a party', () => {
     await expect(matchScreen(page).scoreboard).toContainText('482')
   })
 
+  test('a phone the admin removed mid-match does not get its player back after the host reloads', async ({ page, network }) => {
+    const { code, ann } = await maxAgainstAnn(page, network)
+    await adminPanel(page).open()
+    await adminPanel(page).remove('Ann')
+    await expect(ann.getByRole('heading', { name: 'You were removed from the party' })).toBeVisible()
+
+    await page.reload()
+    await expect(matchScreen(page).board).toBeVisible()
+    await ann.goto('about:blank')
+    await joinParty(ann, code, 'Ann')
+    await expect(partyMatch(ann).watching).toBeVisible()
+    await adminPanel(page).open()
+    await expect(adminPanel(page).player('Ann')).toContainText('No phone')
+  })
+
   test('the host\'s lobby comes back after a reload, with its code and players', async ({ page, network }) => {
     const code = await hostParty(page, 'Max')
     const ann = await network.phone()
