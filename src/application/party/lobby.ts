@@ -244,7 +244,10 @@ export function hostLobby(
     setAdmin(name) {
       const at = seats.findIndex(isAdmin)
       if (name === null) {
-        if (at >= 0) ((seats = seats.filter((_, i) => i !== at)), changed())
+        if (at >= 0) {
+          seats = seats.filter((_, i) => i !== at)
+          changed()
+        }
         return null
       }
       if (name.trim() === '' || taken(name, at)) return 'nameTaken'

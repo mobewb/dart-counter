@@ -50,13 +50,12 @@ function waitFor(
   answered: (frame: Frame) => boolean,
   timeout: number,
 ): Promise<boolean> {
+  // A promise settles once: whichever of the frame and the timeout comes second is ignored.
   return new Promise((resolve) => {
-    let done = false
-    const finish = (result: boolean) => {
-      if (!done) ((done = true), resolve(result))
-    }
-    channel.listen((frame) => answered(frame) && finish(true))
-    setTimeout(() => finish(false), timeout)
+    channel.listen((frame) => {
+      if (answered(frame)) resolve(true)
+    })
+    setTimeout(() => resolve(false), timeout)
   })
 }
 
@@ -96,8 +95,9 @@ export function createBroadcastChannelTransport({
     const left = listeners<[PeerId]>()
     let open = true
 
-    const forget = (peer: PeerId) => guests.delete(peer) && left.emit(peer)
-    const heard = (peer: PeerId) => guests.has(peer) && guests.set(peer, Date.now())
+    const forget = (peer: PeerId) => {
+      if (guests.delete(peer)) left.emit(peer)
+    }
     const drop = (peer: PeerId) => {
       if (!guests.has(peer)) return
       channel.post({ kind: 'drop', to: peer })
@@ -106,26 +106,43 @@ export function createBroadcastChannelTransport({
 
     channel.listen((frame) => {
       if (!open) return
-      if (frame.kind === 'probe') channel.post({ kind: 'taken', to: frame.from })
-      else if (frame.kind === 'connect') {
-        guests.set(frame.from, Date.now())
-        channel.post({ kind: 'accept', to: frame.from, from: me })
-        connected.emit(frame.from)
-      } else if (frame.kind === 'leave') forget(frame.from)
-      else if (frame.kind === 'toHost' && guests.has(frame.from))
-        (heard(frame.from), received.emit(frame.from, frame.payload))
-      // A guest of the host this one replaces (e.g. before a reload) learns it must join again.
-      else if (frame.kind === 'guestBeat')
-        guests.has(frame.from) ? heard(frame.from) : channel.post({ kind: 'drop', to: frame.from })
+      switch (frame.kind) {
+        case 'probe':
+          channel.post({ kind: 'taken', to: frame.from })
+          break
+        case 'connect':
+          guests.set(frame.from, Date.now())
+          channel.post({ kind: 'accept', to: frame.from, from: me })
+          connected.emit(frame.from)
+          break
+        case 'leave':
+          forget(frame.from)
+          break
+        case 'toHost':
+          if (guests.has(frame.from)) {
+            guests.set(frame.from, Date.now())
+            received.emit(frame.from, frame.payload)
+          }
+          break
+        case 'guestBeat':
+          if (guests.has(frame.from)) guests.set(frame.from, Date.now())
+          // A guest of the host this one replaces (e.g. before a reload) learns it must join again.
+          else channel.post({ kind: 'drop', to: frame.from })
+          break
+      }
     })
     const stopBeating = every(heartbeat, () => {
       channel.post({ kind: 'hostBeat', from: me })
-      guests.forEach((last, peer) => Date.now() - last > lost && drop(peer))
+      guests.forEach((last, peer) => {
+        if (Date.now() - last > lost) drop(peer)
+      })
     })
 
     return {
       code,
-      send: (peer, payload) => void (open && guests.has(peer) && channel.post({ kind: 'toGuest', to: peer, payload })),
+      send: (peer, payload) => {
+        if (open && guests.has(peer)) channel.post({ kind: 'toGuest', to: peer, payload })
+      },
       onConnect: connected.add,
       onMessage: received.add,
       onDisconnect: left.add,
@@ -158,10 +175,26 @@ export function createBroadcastChannelTransport({
 
     channel.listen((frame) => {
       if (!open) return
-      if (frame.kind === 'accept' && frame.to === me) ((host = frame.from), (lastHeard = Date.now()))
-      else if (frame.kind === 'hostBeat' && frame.from === host) lastHeard = Date.now()
-      else if (frame.kind === 'toGuest' && frame.to === me) ((lastHeard = Date.now()), received.emit(frame.payload))
-      else if (frame.kind === 'drop' && frame.to === me) (end(), dropped.emit())
+      switch (frame.kind) {
+        case 'accept':
+          if (frame.to !== me) break
+          host = frame.from
+          lastHeard = Date.now()
+          break
+        case 'hostBeat':
+          if (frame.from === host) lastHeard = Date.now()
+          break
+        case 'toGuest':
+          if (frame.to !== me) break
+          lastHeard = Date.now()
+          received.emit(frame.payload)
+          break
+        case 'drop':
+          if (frame.to !== me) break
+          end()
+          dropped.emit()
+          break
+      }
     })
     channel.post({ kind: 'connect', from: me })
     if (!(await waitFor(channel, (frame) => frame.kind === 'accept' && frame.to === me, timeout))) {
@@ -169,7 +202,11 @@ export function createBroadcastChannelTransport({
       throw transportError('unreachable')
     }
     stopBeating = every(heartbeat, () => {
-      if (Date.now() - lastHeard > lost) return (end(), dropped.emit())
+      if (Date.now() - lastHeard > lost) {
+        end()
+        dropped.emit()
+        return
+      }
       channel.post({ kind: 'guestBeat', from: me })
     })
 

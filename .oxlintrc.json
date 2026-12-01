@@ -9,7 +9,6 @@
     "es2022": true
   },
   "rules": {
-    "eslint/no-unused-expressions": "warn",
     "react/purity": "warn",
     "react/refs": "warn",
     "react/set-state-in-effect": "warn",
