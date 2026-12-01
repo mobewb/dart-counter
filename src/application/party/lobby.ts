@@ -1,6 +1,6 @@
 import { MAX_PLAYERS } from '../match-setup'
 import { sameName, tokenOf, type Bindings, type Removed } from './bindings'
-import type { PartyPlayer, PartySnapshot, PlayerDevice, RejectReason } from './protocol'
+import type { PartyPlayer, PartySnapshot, RejectReason } from './protocol'
 import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
@@ -48,7 +48,10 @@ export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings' | 'removed'
 
 /** The lobby's seats as they were before a reload; the guests' phones join again with their tokens. */
 function savedSeats({ players, bindings }: SavedLobby): Seat[] {
-  return players.map(({ name, device }, player) => ({ name, holder: device === 'host' ? HOST : device === 'guest' ? tokenOf(bindings, player) : null }))
+  return players.map(({ name, device }, player) => {
+    const token = device === 'guest' ? tokenOf(bindings, player) : null
+    return { name, holder: device === 'host' ? HOST : token !== null ? guestHolder(token) : null }
+  })
 }
 
 /** What the lobby hands over to the match when it starts. */
@@ -60,13 +63,19 @@ export interface Handover {
   removed: Removed
 }
 
+/** Whose phone enters a seat's darts: the host's (the admin's), a guest's by its player token, or none (null). */
+type Holder = { device: 'host' } | { device: 'guest'; token: string } | null
+
 interface Seat {
   name: string
-  /** The guest's player token, or 'host' for the admin, or null for no device. */
-  holder: string | null
+  holder: Holder
 }
 
-const HOST = 'host'
+const HOST: Holder = { device: 'host' }
+const guestHolder = (token: string): Holder => ({ device: 'guest', token })
+/** The player token of the guest's phone holding `seat`; null for the host's or none. */
+const tokenAt = ({ holder }: Seat): string | null => (holder?.device === 'guest' ? holder.token : null)
+const isAdmin = ({ holder }: Seat) => holder?.device === 'host'
 
 /** The party a lobby opens again with, after a match (see PartyMatchHost.toLobby). */
 export interface Roster extends Handover {
@@ -88,10 +97,12 @@ interface LobbyOptions {
 }
 
 /** The match's players as seats: a guest's phone keeps its player, the admin theirs, the others have no device. */
+const guestOrHost = (token: string | null, admin: boolean): Holder => (token !== null ? guestHolder(token) : admin ? HOST : null)
+
 function seatsOf({ names, bindings }: Omit<Roster, 'link' | 'guests' | 'removed'>, admin: string | null): Seat[] {
   return names.map((name, player) => ({
     name,
-    holder: tokenOf(bindings, player) ?? (admin !== null && sameName(name, admin) ? HOST : null),
+    holder: guestOrHost(tokenOf(bindings, player), admin !== null && sameName(name, admin)),
   }))
 }
 
@@ -108,12 +119,17 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
   const listeners = createListeners()
   let released = false
 
-  const isOnline = (holder: string | null) => holder === HOST || (holder !== null && [...peers.values()].includes(holder))
-  const deviceOf = (holder: string | null): PlayerDevice => (holder === HOST ? 'host' : holder === null ? null : 'guest')
-  const bindingsOf = (): Bindings => Object.fromEntries(seats.flatMap((seat, player) => (seat.holder && seat.holder !== HOST ? [[seat.holder, player]] : [])))
+  const isOnline = (seat: Seat) => {
+    const token = tokenAt(seat)
+    return isAdmin(seat) || (token !== null && [...peers.values()].includes(token))
+  }
+  const bindingsOf = (): Bindings => Object.fromEntries(seats.flatMap((seat, player) => {
+    const token = tokenAt(seat)
+    return token === null ? [] : [[token, player]]
+  }))
   const compute = (): HostLobbyState => ({
     code: link.code,
-    players: seats.map(({ name, holder }) => ({ name, device: deviceOf(holder), online: isOnline(holder) })),
+    players: seats.map((seat) => ({ name: seat.name, device: seat.holder?.device ?? null, online: isOnline(seat) })),
     bindings: bindingsOf(),
     removed,
   })
@@ -121,7 +137,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
 
   const reply = replyOver(link)
   const snapshotFor = (token: string): PartySnapshot => {
-    const you = seats.findIndex((seat) => seat.holder === token)
+    const you = seats.findIndex((seat) => tokenAt(seat) === token)
     return { match: null, players: state.players, you: you < 0 ? null : you }
   }
 
@@ -142,10 +158,10 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
       return undefined
     }
     // A player with no device is the admin's to link to a phone: a guest cannot take them by name.
-    if (!seats.some((seat) => seat.holder === token)) {
+    if (!seats.some((seat) => tokenAt(seat) === token)) {
       if (taken(name)) return 'nameTaken'
       if (seats.length >= MAX_PLAYERS) return 'partyFull'
-      seats = [...seats, { name: name.trim(), holder: token }]
+      seats = [...seats, { name: name.trim(), holder: guestHolder(token) }]
     }
     peers.set(peer, token)
     changed()
@@ -163,7 +179,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
   // Opened again after a match: the phones still connected get the lobby straight away.
   if (peers.size > 0) changed()
 
-  const dropHolder = (holder: string | null) => {
+  const dropPhone = (holder: string) => {
     peers.forEach((token, peer) => {
       if (token !== holder) return
       peers.delete(peer)
@@ -183,16 +199,19 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
     },
     removePlayer(player) {
       const seat = seats[player]
-      if (!seat || seat.holder === HOST) return
+      if (!seat || isAdmin(seat)) return
       seats = seats.filter((_, i) => i !== player)
-      if (seat.holder !== null && seat.holder !== HOST) removed = { ...removed, [seat.holder]: 'lobby' }
-      dropHolder(seat.holder)
+      const token = tokenAt(seat)
+      if (token !== null) {
+        removed = { ...removed, [token]: 'lobby' }
+        dropPhone(token)
+      }
       changed()
     },
     linkGuest(guest, to) {
       const from = seats[guest]
       const target = seats[to]
-      if (!from || !target || deviceOf(from.holder) !== 'guest' || target.holder !== null) return
+      if (!from || !target || tokenAt(from) === null || target.holder !== null) return
       seats = seats.flatMap((seat, i) => (i === guest ? [] : i === to ? [{ ...seat, holder: from.holder }] : [seat]))
       changed()
     },
@@ -204,7 +223,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
       changed()
     },
     setAdmin(name) {
-      const at = seats.findIndex((seat) => seat.holder === HOST)
+      const at = seats.findIndex(isAdmin)
       if (name === null) {
         if (at >= 0) (seats = seats.filter((_, i) => i !== at)), changed()
         return null

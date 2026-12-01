@@ -63,6 +63,14 @@ describe('the host lobby', () => {
     expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 7 })
   })
 
+  it('takes a guest whose player token happens to read "host" for a guest, not the admin', async () => {
+    const { host, join, names } = await lobby()
+    const odd = await join('Ann', 'host')
+    expect(names()).toEqual(['Max', 'Ann'])
+    expect(odd.getState().you).toBe(1)
+    expect(host.getState().bindings).toEqual({ host: 1 })
+  })
+
   it('lets the admin add players with no device', async () => {
     const { host, names } = await lobby()
     expect(host.addPlayer('Cid')).toBe(true)
