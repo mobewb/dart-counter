@@ -3,10 +3,10 @@ import { openMatch, throwDart, undoDart, type Match } from '../match'
 import type { CurrentMatch, MatchRepository } from '../match-repository'
 import { saveProgress } from '../match-persistence'
 import { toMatchSetup } from '../modes'
-import { isBound, type Bindings, type Removed } from './bindings'
+import { isBound, sameName, type Bindings, type Removed } from './bindings'
 import type { Handover } from './lobby'
 import { mayThrow, mayUndo } from './intents'
-import type { GuestMessage, PartyPlayer, PartySnapshot, RejectReason } from './protocol'
+import type { GuestMessage, PartyPlayer, PartySnapshot, PlayerDevice, RejectReason } from './protocol'
 import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
@@ -50,6 +50,8 @@ interface Options {
   current: CurrentMatch
   /** Which player each guest's phone plays as: the lobby's, or the bindings kept over a host reload. */
   bindings?: Bindings
+  /** The admin's own player's name, if they play: their darts are entered on the host. */
+  admin?: string | null
   /** Guests' phones already connected, by the player token they joined with: the lobby's, handed over (see PartyLobby.release). */
   guests?: ReadonlyMap<PeerId, string>
   /** The phones the admin removed earlier in the party (see HostPartyState.removed). */
@@ -61,7 +63,7 @@ interface Options {
  * Hosts a party over `link`: owns the match, validates the guests' intents,
  * saves each change, and sends every guest a full snapshot after each one.
  */
-export function hostParty(link: HostLink, { repository, current, bindings: bound = {}, guests = new Map(), removed: removedBefore = {}, now = Date.now }: Options): HostParty {
+export function hostParty(link: HostLink, { repository, current, bindings: bound = {}, admin = null, guests = new Map(), removed: removedBefore = {}, now = Date.now }: Options): HostParty {
   let bindings = bound
   let removed = removedBefore
   let match: Match = openMatch(current.setup, current.darts)
@@ -72,11 +74,12 @@ export function hostParty(link: HostLink, { repository, current, bindings: bound
   const listeners = createListeners()
   let saving = Promise.resolve()
 
-  const players = (): PartyPlayer[] => match.setup.names.map((name, player) => ({
-    name,
-    guest: isBound(bindings, player),
-    online: [...joined.values()].includes(player),
-  }))
+  const deviceOf = (name: string, player: number): PlayerDevice =>
+    isBound(bindings, player) ? 'guest' : admin !== null && sameName(name, admin) ? 'host' : null
+  const players = (): PartyPlayer[] => match.setup.names.map((name, player) => {
+    const device = deviceOf(name, player)
+    return { name, device, online: device === 'host' || (device === 'guest' && [...joined.values()].includes(player)) }
+  })
   let state: HostPartyState = { match, players: players(), bindings, removed }
 
   const reply = replyOver(link)

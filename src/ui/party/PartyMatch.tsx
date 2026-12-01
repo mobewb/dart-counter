@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Played } from '../../application/achievements'
 import { loadHistory } from '../../application/history'
 import type { MatchRepository } from '../../application/match-repository'
-import { sameName } from '../../application/party/bindings'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { HostParty } from '../../application/party/host'
 import { mayThrow, mayUndo } from '../../application/party/intents'
@@ -13,6 +12,7 @@ import { ConfirmDialog } from '../ConfirmDialog'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
 import { useWakeLock } from '../wake-lock'
+import { playerStatus } from './player-status'
 
 const END_PARTY: ExitCopy = { title: 'confirmEndParty', hint: 'endPartyHint', confirm: 'endParty', done: 'endParty' }
 const LEAVE_PARTY: ExitCopy = { title: 'confirmLeaveParty', hint: 'leavePartyHint', confirm: 'leaveParty', done: 'leaveParty' }
@@ -21,8 +21,6 @@ interface HostProps {
   party: HostParty
   past?: readonly Played[]
   settings: Settings
-  /** The admin's own player's name, if they play. */
-  admin: string | null
   /** Takes the party back to the lobby: a rematch, or the admin ending the match. */
   onLobby: () => void
   /** Ends the party. */
@@ -33,16 +31,16 @@ interface HostProps {
  * The match on the host's phone. The admin may enter a dart for whichever
  * side is up and undo any dart, across turns; they manage the party from here.
  */
-export function HostMatch({ party, past, settings, admin, onLobby, onExit }: HostProps) {
+export function HostMatch({ party, past, settings, onLobby, onExit }: HostProps) {
   const { t } = useI18n()
   const { match, players } = useSyncExternalStore(party.subscribe, party.getState)
   // A sleeping host would drop every guest.
   useWakeLock(true)
-  const offline = players.filter((player) => player.guest && !player.online).map((player) => player.name)
+  const offline = players.filter((player) => player.device === 'guest' && !player.online).map((player) => player.name)
   const status = (
     <>
       {offline.length > 0 && <p className="hint" role="status">{t('offlinePlayers').replace('{names}', offline.join(', '))}</p>}
-      <AdminPanel players={players} admin={admin} onRemove={party.removePlayer} onEndMatch={onLobby} />
+      <AdminPanel players={players} onRemove={party.removePlayer} onEndMatch={onLobby} />
     </>
   )
   return (
@@ -64,19 +62,17 @@ export function HostMatch({ party, past, settings, admin, onLobby, onExit }: Hos
 
 interface AdminPanelProps {
   players: PartyPlayer[]
-  admin: string | null
   onRemove: (player: number) => void
   onEndMatch: () => void
 }
 
 /** The admin's controls during the match: who is online, removing a guest's phone, ending the match. */
-function AdminPanel({ players, admin, onRemove, onEndMatch }: AdminPanelProps) {
+function AdminPanel({ players, onRemove, onEndMatch }: AdminPanelProps) {
   const { t } = useI18n()
   const [removing, setRemoving] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
   const fill = (key: Parameters<typeof t>[0], name: string) => t(key).replace('{name}', name)
   const removed = removing === null ? '' : (players[removing]?.name ?? '')
-  const statusOf = (player: PartyPlayer) => (player.guest ? t(player.online ? 'online' : 'offline') : admin !== null && sameName(player.name, admin) ? t('host') : t('noDevice'))
   return (
     <>
     <details className="party-admin">
@@ -86,9 +82,9 @@ function AdminPanel({ players, admin, onRemove, onEndMatch }: AdminPanelProps) {
           <li key={player.name} className="lobby-player">
             <span className="lobby-player__name">
               <strong>{player.name}</strong>
-              <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{statusOf(player)}</small>
+              <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{t(playerStatus(player))}</small>
             </span>
-            {player.guest && (
+            {player.device === 'guest' && (
               <span className="lobby-player__actions">
                 <button className="ghost" onClick={() => setRemoving(i)} aria-label={fill('remove', player.name)}>✕</button>
               </span>

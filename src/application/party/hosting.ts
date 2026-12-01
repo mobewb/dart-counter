@@ -65,7 +65,7 @@ interface MatchOptions {
  * reload needs to open it again in `store`.
  */
 export function hostMatch(link: HostLink, store: PartyStore, { repository, current, bindings, guests, removed, admin }: MatchOptions): HostParty {
-  const party = hostParty(link, { repository, current, bindings, guests, removed })
+  const party = hostParty(link, { repository, current, bindings, admin, guests, removed })
   const save = ({ bindings, removed }: Pick<HostPartyState, 'bindings' | 'removed'>) => store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings, removed, admin })
   // Kept up to date whenever they change, e.g. a phone removed: a reload must not let it back in.
   let saved = party.getState()

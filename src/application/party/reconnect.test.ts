@@ -63,7 +63,7 @@ describe('when the host goes away', () => {
     const back = await reload()
     await vi.waitFor(() => expect(ann.getState()).toMatchObject({ status: 'joined', you: 0 }))
     expect(ann.getState().match?.darts).toEqual([s(1)])
-    expect(back.getState().players[0]).toEqual({ name: 'Ann', guest: true, online: true })
+    expect(back.getState().players[0]).toEqual({ name: 'Ann', device: 'guest', online: true })
   })
 
   it('a guest that leaves while waiting stops trying to get back', async () => {

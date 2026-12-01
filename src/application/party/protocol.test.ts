@@ -6,7 +6,7 @@ const v = PROTOCOL_VERSION
 const setup = startMatch({ mode: 'cricket', names: ['Ann', 'Bob'], options: {} })
 const snapshot: PartySnapshot = {
   match: { id: 'm1', setup, darts: [{ segment: 20, multiplier: 3 }] },
-  players: [{ name: 'Ann', guest: true, online: true }, { name: 'Bob', guest: false, online: false }],
+  players: [{ name: 'Ann', device: 'guest', online: true }, { name: 'Bob', device: null, online: false }],
   you: 0,
 }
 
@@ -51,6 +51,11 @@ describe('host messages', () => {
     expect(parseHostMessage({ v, type: 'removed', from: 'elsewhere' })).toEqual({ ok: false, error: 'malformed' })
     expect(parseHostMessage(toWire({ type: 'partyEnded' }))).toEqual({ ok: true, message: { type: 'partyEnded' } })
     expect(parseHostMessage({ v, type: 'rejected', reason: 'partyFull' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'partyFull' } })
+  })
+
+  it('rejects a snapshot whose player has an unknown device', () => {
+    const players = [{ name: 'Ann', device: 'phone', online: true }]
+    expect(parseHostMessage({ v, type: 'snapshot', snapshot: { ...snapshot, players } })).toEqual({ ok: false, error: 'malformed' })
   })
 
   it('reads the version mismatch reply of a host on any protocol version', () => {

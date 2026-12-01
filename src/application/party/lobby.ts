@@ -1,25 +1,16 @@
 import { MAX_PLAYERS } from '../match-setup'
 import { sameName, tokenOf, type Bindings, type Removed } from './bindings'
-import type { PartyPlayer, PartySnapshot, RejectReason } from './protocol'
+import type { PartyPlayer, PartySnapshot, PlayerDevice, RejectReason } from './protocol'
 import { createListeners, onGuestMessages, replyOver } from './service'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
 /** Why the admin cannot play under a name: another player has it, or the party already has the most players a match takes. */
 export type AdminRefusal = 'nameTaken' | 'partyFull'
 
-/** A player of the lobby, as the admin sees it. */
-export interface LobbyPlayer {
-  name: string
-  /** Whose phone enters this player's darts: the host's (the admin), a guest's, or none yet (the admin does). */
-  device: 'host' | 'guest' | null
-  /** The phone is connected: always for the host, never for no device. */
-  online: boolean
-}
-
 export interface HostLobbyState {
   code: string
   /** In throwing order. */
-  players: LobbyPlayer[]
+  players: PartyPlayer[]
   /** Which player each guest's phone plays as, to hand over to the match. */
   bindings: Bindings
   /** The phones the admin removed: they stay out for the life of the party. */
@@ -50,7 +41,7 @@ export interface PartyLobby {
 }
 
 /** The admin's own player's name, if they play. */
-export const adminOf = (players: readonly LobbyPlayer[]): string | null => players.find((player) => player.device === 'host')?.name ?? null
+export const adminOf = (players: readonly PartyPlayer[]): string | null => players.find((player) => player.device === 'host')?.name ?? null
 
 /** What a host keeps of its lobby to open it again after a reload. */
 export type SavedLobby = Pick<HostLobbyState, 'players' | 'bindings' | 'removed'>
@@ -118,7 +109,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
   let released = false
 
   const isOnline = (holder: string | null) => holder === HOST || (holder !== null && [...peers.values()].includes(holder))
-  const deviceOf = (holder: string | null) => (holder === HOST ? 'host' : holder === null ? null : 'guest')
+  const deviceOf = (holder: string | null): PlayerDevice => (holder === HOST ? 'host' : holder === null ? null : 'guest')
   const bindingsOf = (): Bindings => Object.fromEntries(seats.flatMap((seat, player) => (seat.holder && seat.holder !== HOST ? [[seat.holder, player]] : [])))
   const compute = (): HostLobbyState => ({
     code: link.code,
@@ -131,8 +122,7 @@ export function hostLobby(link: HostLink, { admin, roster, restore, removed: rem
   const reply = replyOver(link)
   const snapshotFor = (token: string): PartySnapshot => {
     const you = seats.findIndex((seat) => seat.holder === token)
-    const players: PartyPlayer[] = state.players.map(({ name, device, online }) => ({ name, guest: device === 'guest', online }))
-    return { match: null, players, you: you < 0 ? null : you }
+    return { match: null, players: state.players, you: you < 0 ? null : you }
   }
 
   function changed() {

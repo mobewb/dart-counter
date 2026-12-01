@@ -8,12 +8,14 @@ import { parseSetup, type MatchSetup } from '../modes'
  */
 export const PROTOCOL_VERSION = 1
 
+/** Whose phone enters a player's darts: the host's (the admin's own player), a guest's, or none (the admin does). */
+export type PlayerDevice = 'host' | 'guest' | null
+
 /** A player of the party, by player index. */
 export interface PartyPlayer {
   name: string
-  /** A guest's phone is bound to this player; otherwise the admin enters their darts. */
-  guest: boolean
-  /** The bound guest's phone is connected to the host. */
+  device: PlayerDevice
+  /** The phone is connected: always for the host, never for no device. */
   online: boolean
 }
 
@@ -96,8 +98,9 @@ function parseMatch(value: unknown): SnapshotMatch | null | undefined {
 
 function parsePlayer(value: unknown): PartyPlayer | undefined {
   if (!isObject(value)) return undefined
-  const { name, guest, online } = value
-  return typeof name === 'string' && typeof guest === 'boolean' && typeof online === 'boolean' ? { name, guest, online } : undefined
+  const { name, device, online } = value
+  const validDevice = device === 'host' || device === 'guest' || device === null
+  return typeof name === 'string' && validDevice && typeof online === 'boolean' ? { name, device, online } : undefined
 }
 
 function parseSnapshot(value: unknown): PartySnapshot | undefined {

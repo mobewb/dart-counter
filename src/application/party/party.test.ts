@@ -55,11 +55,11 @@ describe('joining a party', () => {
       status: 'joined',
       you: 0,
       matchId: 'm1',
-      players: [{ name: 'Ann', guest: true, online: true }, { name: 'Bob', guest: true, online: false }],
+      players: [{ name: 'Ann', device: 'guest', online: true }, { name: 'Bob', device: 'guest', online: false }],
       rejection: null,
     })
     expect(ann.getState().match?.darts).toEqual([])
-    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: true, online: true })
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', device: 'guest', online: true })
   })
 
   it('gives a guest coming back with their token the same player', async () => {
@@ -67,7 +67,7 @@ describe('joining a party', () => {
     const ann = await join('Ann')
     ann.close()
     await settle()
-    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: true, online: false })
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', device: 'guest', online: false })
     const back = await join('whatever', 'token-Ann')
     expect(back.getState().you).toBe(0)
     expect(host.getState().players[0]?.online).toBe(true)
@@ -105,7 +105,7 @@ describe('starting the match from the lobby', () => {
     const host = hostParty(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: lobby.getState().bindings, guests })
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'joined', matchId: 'm1', you: 1 })
-    expect(host.getState().players[1]).toEqual({ name: 'Ann', guest: true, online: true })
+    expect(host.getState().players[1]).toEqual({ name: 'Ann', device: 'guest', online: true })
 
     // The lobby's screen goes; the match keeps the link.
     lobby.close()
@@ -119,7 +119,7 @@ describe('starting the match from the lobby', () => {
     const { host, join } = await party()
     const late = await join('Bob', 'late-token')
     expect(late.getState()).toMatchObject({ status: 'joined', you: null, rejection: null })
-    expect(host.getState().players[1]).toEqual({ name: 'Bob', guest: true, online: false })
+    expect(host.getState().players[1]).toEqual({ name: 'Bob', device: 'guest', online: false })
   })
 })
 
@@ -200,6 +200,19 @@ describe('the admin on the host', () => {
   })
 })
 
+describe('the players a party shows', () => {
+  it('tells the admin\'s own player, a guest\'s and a player with no phone apart', async () => {
+    const transport = createMemoryTransport()
+    const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann', 'Cid'], options: {} })
+    const host = hostParty(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: { 'token-Ann': 1 }, admin: 'max' })
+    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    const players = [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: true }, { name: 'Cid', device: null, online: false }]
+    expect(host.getState().players).toEqual(players)
+    expect(ann.getState().players).toEqual(players)
+  })
+})
+
 describe('removing a player mid-match', () => {
   it('keeps the player in the match, tells their phone it was removed and drops it; the admin enters their darts', async () => {
     const { host, join } = await party()
@@ -209,9 +222,9 @@ describe('removing a player mid-match', () => {
     await settle()
     expect(ann.getState().status).toBe('removed')
     expect(host.getState().match.setup.names).toEqual(['Ann', 'Bob'])
-    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
     expect(host.getState().bindings).toEqual({ 'token-Bob': 1 })
-    expect(bob.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+    expect(bob.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
 
     host.throwDart(s(1))
     await settle()
@@ -225,7 +238,7 @@ describe('removing a player mid-match', () => {
     await settle()
     const back = await join('Ann')
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
-    expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: false, online: false })
+    expect(host.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
   })
 
   it('tells a phone removed while it was offline that it was removed, once back', async () => {

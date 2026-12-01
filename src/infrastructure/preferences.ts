@@ -1,7 +1,7 @@
 import { parseSetup, type MatchSetup } from '../application/modes'
 import type { Bindings, Removed } from '../application/party/bindings'
 import type { HostedParty, JoinedParty } from '../application/party/party-store'
-import type { LobbyPlayer } from '../application/party/lobby'
+import type { PartyPlayer } from '../application/party/protocol'
 import { STORAGE_NAME } from './storage-name'
 
 /** Small per-device preferences, kept in localStorage. */
@@ -136,7 +136,7 @@ const JOINED_PARTY = `${STORAGE_NAME}:joined-party`
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isBindings = (value: unknown): value is Bindings => isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
-const isLobbyPlayer = (value: unknown): value is LobbyPlayer =>
+const isPartyPlayer = (value: unknown): value is PartyPlayer =>
   isRecord(value) && typeof value.name === 'string' && (value.device === 'host' || value.device === 'guest' || value.device === null) && typeof value.online === 'boolean'
 
 const isRemoved = (value: unknown): value is Removed => isRecord(value) && Object.values(value).every((from) => from === 'lobby' || from === 'match')
@@ -155,7 +155,7 @@ export function loadHostedParty(store = defaultStore()): HostedParty | undefined
   if (!isRecord(saved) || typeof saved.code !== 'string' || !isBindings(saved.bindings)) return undefined
   const { code, bindings } = saved
   const removed = isRemoved(saved.removed) ? saved.removed : {}
-  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isLobbyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings, removed }
+  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isPartyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings, removed }
   if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings, removed, admin: typeof saved.admin === 'string' ? saved.admin : null }
   return undefined
 }

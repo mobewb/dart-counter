@@ -3,13 +3,15 @@ import { drawStarter, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../../applicatio
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
 import { hostedLobby, openLobbyRoom, savedLobby } from '../../application/party/hosting'
-import { adminOf, type AdminRefusal, type Handover, type HostLobbyState, type LobbyPlayer, type PartyLobby } from '../../application/party/lobby'
+import { adminOf, type AdminRefusal, type Handover, type HostLobbyState, type PartyLobby } from '../../application/party/lobby'
 import type { PartyStore } from '../../application/party/party-store'
+import type { PartyPlayer } from '../../application/party/protocol'
 import type { PartyTransport } from '../../application/party/transport'
 import { useI18n } from '../i18n'
 import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
 import { useWakeLock } from '../wake-lock'
+import { playerStatus } from './player-status'
 import { QrCode } from './QrCode'
 
 type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: PartyLobby }
@@ -280,7 +282,7 @@ function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: Pl
 }
 
 interface RowProps {
-  player: LobbyPlayer
+  player: PartyPlayer
   index: number
   count: number
   team: number | undefined
@@ -295,12 +297,11 @@ interface RowProps {
 
 function PlayerRow({ player, index, count, team, free, onMove, onRemove, onLink, onTeam, label }: RowProps) {
   const { t } = useI18n()
-  const status = player.device === 'host' ? t('host') : player.device === null ? t('noDevice') : player.online ? t('online') : t('offline')
   return (
     <li className="lobby-player">
       <span className="lobby-player__name">
         <strong>{player.name}</strong>
-        <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{status}</small>
+        <small className={`lobby-player__status${player.online ? ' is-online' : ''}`}>{t(playerStatus(player))}</small>
       </span>
       {team !== undefined && (
         <button className={`team-badge team-${team}`} onClick={onTeam} aria-label={`${player.name}, ${t('team')} ${team + 1}. ${t('changeTeam')}`}>T{team + 1}</button>
