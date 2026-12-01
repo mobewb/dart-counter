@@ -1,6 +1,6 @@
 import type { Dart } from '../domain'
-import { isPlaceholder, playerKey } from './history'
-import { openMatch, type Match } from './match'
+import { isPlaceholder, playerKey, replayOf } from './history'
+import type { Match } from './match'
 import type { FinishedMatch } from './match-repository'
 import { sidesOf } from './match-setup'
 import { gameModes, type GameModeId, type StateOf, type Step } from './modes'
@@ -183,7 +183,7 @@ interface Career {
 
 /** Adds one match to the careers of its named players. */
 function addMatch(careers: Map<string, Career>, played: Played): void {
-  const match = openMatch(played.setup, played.darts)
+  const match = replayOf(played)
   const { setup, state } = match
   if (state.winner === null) return
   const sides = sidesOf(setup)
@@ -240,7 +240,7 @@ export function playerAchievements(history: readonly Played[]): PlayerAchievemen
 export function newlyUnlocked(past: readonly Played[], played: Played): AchievementId[][] {
   const before = careersOf(past)
   const after = careersOf([...past, played])
-  const earned = matchAchievements(openMatch(played.setup, played.darts), played.finishedAt)
+  const earned = matchAchievements(replayOf(played), played.finishedAt)
   const order = (ids: Iterable<AchievementId>) => ACHIEVEMENTS.map((a) => a.id).filter((id) => [...ids].includes(id))
   return played.setup.names.map((name, player) => {
     if (isPlaceholder(name)) return order(earned[player]!)

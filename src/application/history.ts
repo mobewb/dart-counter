@@ -17,6 +17,22 @@ export interface PlayerRecord {
   modes: { [F in FamilyId]?: Families[F]['record'] }
 }
 
+const replays = new WeakMap<object, Match>()
+
+/**
+ * The replay of a saved match's dart log, worked out once per object: the
+ * History screen and the achievements replay the same saved matches over and
+ * over. Saved matches are never changed in place, so the replay stays right.
+ */
+export function replayOf(saved: Pick<FinishedMatch, 'setup' | 'darts'>): Match {
+  let match = replays.get(saved)
+  if (!match) {
+    match = openMatch(saved.setup, saved.darts)
+    replays.set(saved, match)
+  }
+  return match
+}
+
 export const playerKey = (name: string) => name.trim().toLocaleLowerCase()
 
 /** Names filled in for players left unnamed ("Player 2", "Joueur 3"): not a real person to track. */
@@ -49,7 +65,7 @@ export function playerRecords(history: readonly FinishedMatch[]): PlayerRecord[]
   const records = new Map<string, PlayerRecord>()
   // Oldest first, so the most recent spelling of a name wins.
   for (const finished of [...history].sort((a, b) => a.finishedAt - b.finishedAt)) {
-    const match = openMatch(finished.setup, finished.darts)
+    const match = replayOf(finished)
     const winners = sidesOf(finished.setup)[finished.winner] ?? []
     finished.setup.names.forEach((name, player) => {
       if (isPlaceholder(name)) return
