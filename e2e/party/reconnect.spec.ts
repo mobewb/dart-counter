@@ -41,6 +41,22 @@ test.describe('reconnecting to a party', () => {
     await expect(matchScreen(page).scoreboard).toContainText('463')
   })
 
+  test('a guest who typed the room code is back in the party after a reload', async ({ page, network }) => {
+    const code = await hostParty(page, 'Max')
+    const ann = await network.phone()
+    await ann.goto('/')
+    await ann.getByRole('button', { name: 'Join a party' }).click()
+    await ann.getByRole('textbox', { name: 'Room code' }).fill(code)
+    await ann.getByRole('textbox', { name: 'Your name' }).fill('Ann')
+    await ann.getByRole('button', { name: 'Join', exact: true }).click()
+    await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
+
+    await ann.reload()
+    await expect(ann.getByRole('list', { name: 'Players' })).toContainText('(you)')
+    await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
+    await expect(hostLobby(page).player('Ann')).toContainText('Online')
+  })
+
   test('a disconnected guest shows as offline on the host, and online again once back', async ({ page, network }) => {
     const { code, ann } = await maxAgainstAnn(page, network)
     await expect(partyMatch(page).offline).toBeHidden()

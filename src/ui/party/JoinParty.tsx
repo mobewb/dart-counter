@@ -13,6 +13,8 @@ interface Props {
   repository: MatchRepository
   /** The room code of the invite link opened; null to type one. */
   code: string | null
+  /** Connected to the room `code`: a typed code goes into the address bar, for a reload to join again. */
+  onJoined: (code: string) => void
   onLeave: () => void
 }
 
@@ -23,7 +25,7 @@ type Connection = { status: 'form' } | { status: 'connecting' } | { status: 'unr
  * and a name, then follows the lobby. Back on the party it was in (a reload,
  * the link opened again), it joins again straight away.
  */
-export function JoinParty({ transport, repository, code, onLeave: leave }: Props) {
+export function JoinParty({ transport, repository, code, onJoined, onLeave: leave }: Props) {
   const { t } = useI18n()
   const [typedCode, setTypedCode] = useState('')
   const [remembered] = useState(loadPartyNames)
@@ -56,6 +58,7 @@ export function JoinParty({ transport, repository, code, onLeave: leave }: Props
       const reconnect = () => transport.join(room)
       setConnection({ status: 'connected', guest: guestParty(link, { name: as, token: partyToken(), repository, reconnect }) })
       saveJoinedParty({ code: room, name: as })
+      onJoined(room)
     } catch {
       setConnection({ status: 'unreachable' })
     }

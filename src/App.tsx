@@ -33,6 +33,18 @@ interface Props {
 
 export function App({ repository, transport }: Props) {
   const [route, go] = useRoute()
+  /** The room this phone joined by typing its code: the code then put in the address bar keeps the same join screen. */
+  const [typedRoom, setTypedRoom] = useState<string | null>(null)
+  const joinKey = route.screen === 'join' && route.code !== null && route.code !== typedRoom ? route.code : 'typed'
+  const joined = (code: string) => {
+    if (route.screen === 'join' && route.code === code) return
+    setTypedRoom(code)
+    go({ screen: 'join', code })
+  }
+  const leaveJoin = () => {
+    setTypedRoom(null)
+    go({ screen: 'home' })
+  }
   // Back to the lobby this phone hosted before a reload.
   const [hosting, setHosting] = useState(() => loadHostedParty()?.phase === 'lobby')
   /** The party this phone hosts, once its match started. */
@@ -159,7 +171,7 @@ export function App({ repository, transport }: Props) {
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
-          <JoinParty key={route.code} transport={transport} repository={repository} code={route.code} onLeave={() => go({ screen: 'home' })} />
+          <JoinParty key={joinKey} transport={transport} repository={repository} code={route.code} onJoined={joined} onLeave={leaveJoin} />
         ) : party && current ? (
           <HostMatch key={current.id} party={party} past={past} settings={settings} admin={partyAdmin} onLobby={partyToLobby} onExit={endParty} />
         ) : hosting ? (
