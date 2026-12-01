@@ -164,16 +164,21 @@ export function createPeerJsTransport({
   async function join(code: string): Promise<GuestLink> {
     const Peer = await load()
     const peer = new Peer(undefined, PEER_OPTIONS)
-    const connection = peer.connect(ID_PREFIX + code, { serialization: 'json', reliable: true })
+    // PeerJS drops an offer made before the guest's own peer is open on the broker, so connect only once it is.
     const outcome = await race<PeerConnection>(timeout, (settle) => {
-      connection.on('open', () => settle(connection))
       peer.on('error', () => settle('unreachable'))
+      peer.on('open', () => {
+        const connection = peer.connect(ID_PREFIX + code, { serialization: 'json', reliable: true })
+        connection.on('open', () => settle(connection))
+        connection.on('error', () => settle('unreachable'))
+      })
     })
     if (typeof outcome === 'string') {
       peer.destroy()
       throw transportError(outcome)
     }
 
+    const connection = outcome
     const received = listeners<[unknown]>()
     const dropped = listeners<[]>()
     let open = true
