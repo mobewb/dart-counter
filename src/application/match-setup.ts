@@ -2,6 +2,9 @@ import { modules, toMatchSetup, type GameModeId, type MatchSetup, type OptionsOf
 
 export const MAX_TEAMS = 4
 
+/** The most players a match takes, on one device or in a party. */
+export const MAX_PLAYERS = 8
+
 /**
  * Groups players by team number (one number per player). Teams come in
  * number order, members in the players' order; unused numbers are skipped.
@@ -53,6 +56,7 @@ function starterOf(starter: number | undefined, sides: number): { starter?: numb
 function setupFor<K extends GameModeId>(request: Request<K>, random: Random): Setup<K> {
   const { mode, names } = request
   const module = modules[mode]
+  if (names.length > MAX_PLAYERS) throw new Error(`A match takes ${MAX_PLAYERS} players at most`)
   const teams = request.teams && teamsFrom(request.teams)
   if (teams && (teams.length < 2 || teams.length > MAX_TEAMS)) throw new Error(`Team play needs 2 to ${MAX_TEAMS} teams`)
   const sides = teams?.length ?? names.length

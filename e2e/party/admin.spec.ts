@@ -113,6 +113,23 @@ test.describe('the admin\'s lobby', () => {
     await expect(hostLobby(page).players).toHaveText([/Max/])
   })
 
+  test('the admin cannot play once the party has 8 players', async ({ page }) => {
+    await hostParty(page, 'Max')
+    const playing = page.getByRole('checkbox', { name: 'I\'m playing' })
+    const toggle = page.getByText('I\'m playing', { exact: true })
+    await toggle.click()
+    await expect(playing).not.toBeChecked()
+    for (const name of ['Ann', 'Bea', 'Cid', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal']) {
+      await hostLobby(page).newPlayer.fill(name)
+      await hostLobby(page).add.click()
+    }
+    await toggle.click()
+    await expect(page.getByRole('alert')).toHaveText(/remove a player to play yourself/)
+    await expect(playing).not.toBeChecked()
+    await expect(hostLobby(page).players).toHaveCount(8)
+    await expect(hostLobby(page).player('Max')).toHaveCount(0)
+  })
+
   test('a guest is turned away once the party has 8 players', async ({ page, network }) => {
     const code = await hostParty(page, 'Max')
     for (const name of ['Bea', 'Cid', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal']) {

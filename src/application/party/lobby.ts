@@ -1,6 +1,10 @@
+import { MAX_PLAYERS } from '../match-setup'
 import type { Bindings } from './bindings'
 import { PROTOCOL_VERSION, parseGuestMessage, toWire, type HostMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
+
+/** Why the admin cannot play under a name: another player has it, or the party already has the most players a match takes. */
+export type AdminRefusal = 'nameTaken' | 'partyFull'
 
 /** A player of the lobby, as the admin sees it. */
 export interface LobbyPlayer {
@@ -31,8 +35,8 @@ export interface HostLobby {
   /** Gives the guest's phone of player `guest` the player `to`, who has no device; the guest's own entry goes. */
   link(guest: number, to: number): void
   movePlayer(from: number, to: number): void
-  /** "I'm playing": puts the admin in the players under `name`, or takes them out (null). False if the name is taken. */
-  setAdmin(name: string | null): boolean
+  /** "I'm playing": puts the admin in the players under `name`, or takes them out (null). Null once done, else why not. */
+  setAdmin(name: string | null): AdminRefusal | null
   /**
    * Stops answering on the link and hands it over, open, to the match
    * (see hostParty), with the guests joined; closing the lobby then leaves it open.
@@ -65,9 +69,6 @@ interface Seat {
 }
 
 const HOST = 'host'
-
-/** The most players a match takes, as on single-device setup. */
-export const MAX_PLAYERS = 8
 
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
@@ -211,12 +212,13 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
       const at = seats.findIndex((seat) => seat.holder === HOST)
       if (name === null) {
         if (at >= 0) (seats = seats.filter((_, i) => i !== at)), changed()
-        return true
+        return null
       }
-      if (name.trim() === '' || taken(name, at)) return false
+      if (name.trim() === '' || taken(name, at)) return 'nameTaken'
+      if (at < 0 && seats.length >= MAX_PLAYERS) return 'partyFull'
       seats = at >= 0 ? seats.map((seat, i) => (i === at ? { ...seat, name: name.trim() } : seat)) : [{ name: name.trim(), holder: HOST }, ...seats]
       changed()
-      return true
+      return null
     },
     release() {
       released = true

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { MAX_TEAMS } from '../../application/match-setup'
+import { MAX_PLAYERS, MAX_TEAMS } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
-import { hostLobby, MAX_PLAYERS, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer, type SavedLobby } from '../../application/party/lobby'
+import { hostLobby, type Handover, type HostLobby as Lobby, type AdminRefusal, type HostLobbyState, type LobbyPlayer, type SavedLobby } from '../../application/party/lobby'
 import { openRoom } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
 import { loadHostedParty, loadPartyNames, rememberPartyName, saveHostedParty } from '../../infrastructure/preferences'
@@ -211,7 +211,7 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster }: { lobby: 
   const { t } = useI18n()
   const [playing, setPlaying] = useState(wasPlaying)
   const [name, setName] = useState(admin)
-  const [nameTaken, setNameTaken] = useState(false)
+  const [refusal, setRefusal] = useState<AdminRefusal | null>(null)
   const [newPlayer, setNewPlayer] = useState('')
   const [newTaken, setNewTaken] = useState(false)
   const names = state.players.map((p) => p.name)
@@ -220,11 +220,13 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster }: { lobby: 
 
   const rename = (next: string) => {
     setName(next)
-    if (playing && next.trim()) setNameTaken(!lobby.setAdmin(next))
+    if (playing && next.trim()) setRefusal(lobby.setAdmin(next))
   }
   const togglePlaying = (on: boolean) => {
-    setPlaying(on)
-    setNameTaken(!lobby.setAdmin(on ? name : null))
+    const refused = lobby.setAdmin(on ? name : null)
+    // A full party has no seat for the admin: the toggle stays off.
+    setPlaying(on && refused !== 'partyFull')
+    setRefusal(refused)
   }
   const add = () => {
     const ok = lobby.addPlayer(newPlayer)
@@ -242,7 +244,7 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster }: { lobby: 
           <input value={name} maxLength={16} aria-label={t('yourName')} onChange={(e) => rename(e.target.value)} onBlur={() => rememberPartyName(name)} />
         </div>
       )}
-      {nameTaken && <p className="hint" role="alert">{t('nameTaken')}</p>}
+      {refusal && <p className="hint" role="alert">{t(refusal === 'nameTaken' ? 'nameTaken' : 'adminPartyFull')}</p>}
 
       <ul className="lobby-players" aria-label={t('players')}>
         {state.players.map((player, i) => (

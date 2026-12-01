@@ -124,11 +124,19 @@ describe('the host lobby', () => {
     await join('Ann')
     host.setAdmin(null)
     expect(names()).toEqual(['Ann'])
-    expect(host.setAdmin('ann')).toBe(false)
-    expect(host.setAdmin('Max')).toBe(true)
+    expect(host.setAdmin('ann')).toBe('nameTaken')
+    expect(host.setAdmin('Max')).toBeNull()
     expect(names()).toEqual(['Max', 'Ann'])
-    expect(host.setAdmin('Maxime')).toBe(true)
+    expect(host.setAdmin('Maxime')).toBeNull()
     expect(names()).toEqual(['Maxime', 'Ann'])
+  })
+
+  it('keeps the admin out once the party has 8 players, the most a match takes', async () => {
+    const { host, names } = await lobby(null)
+    ;['Ann', 'Bea', 'Cid', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal'].forEach((name) => host.addPlayer(name))
+    expect(host.setAdmin('Max')).toBe('partyFull')
+    expect(names()).toHaveLength(8)
+    expect(names()).not.toContain('Max')
   })
 
   it('shows a guest offline when their phone leaves, and gives the player back when it returns', async () => {

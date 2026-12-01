@@ -13,6 +13,12 @@ describe('startMatch', () => {
     })
   })
 
+  it('takes 8 players at most', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `P${i + 1}`)
+    expect(startMatch({ mode: 'x01', names: many(8), options: rules }).names).toHaveLength(8)
+    expect(() => startMatch({ mode: 'x01', names: many(9), options: rules })).toThrow()
+  })
+
   it('builds standard cricket with fixed targets', () => {
     const setup = startMatch({ mode: 'cricket', options: {}, names })
     expect(setup.mode).toBe('cricket')
