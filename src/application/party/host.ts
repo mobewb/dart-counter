@@ -3,7 +3,7 @@ import { openMatch, throwDart as addDart, undoDart, type Match } from '../match'
 import type { CurrentMatch, MatchRepository } from '../match-repository'
 import { saveProgress } from '../match-persistence'
 import { toMatchSetup } from '../modes'
-import { bindGuest, type Bindings } from './bindings'
+import type { Bindings } from './bindings'
 import { mayThrow, mayUndo } from './intents'
 import { PROTOCOL_VERSION, parseGuestMessage, toWire, type GuestMessage, type HostMessage, type PartyPlayer, type PartySnapshot, type RejectReason } from './protocol'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
@@ -32,8 +32,10 @@ interface Options {
   repository: MatchRepository
   /** The match being played; saved after every change, as on a single device. */
   current: CurrentMatch
-  /** Guests already bound, e.g. after the host reloaded. */
+  /** Which player each guest's phone plays as: the lobby's, or the bindings kept over a host reload. */
   bindings?: Bindings
+  /** Guests' phones already connected, by the player token they joined with: the lobby's, handed over (see HostLobby.release). */
+  guests?: ReadonlyMap<PeerId, string>
   now?: () => number
 }
 
@@ -41,11 +43,10 @@ interface Options {
  * Hosts a party over `link`: owns the match, validates the guests' intents,
  * saves each change, and sends every guest a full snapshot after each one.
  */
-export function hostParty(link: HostLink, { repository, current, bindings: bound = {}, now = Date.now }: Options): HostParty {
+export function hostParty(link: HostLink, { repository, current, bindings = {}, guests = new Map(), now = Date.now }: Options): HostParty {
   let match: Match = openMatch(current.setup, current.darts)
-  let bindings = bound
   /** Guests that have joined, and the player each plays as (null for a spectator). */
-  const joined = new Map<PeerId, number | null>()
+  const joined = new Map<PeerId, number | null>([...guests].map(([peer, token]) => [peer, bindings[token] ?? null]))
   const subscribers = new Set<() => void>()
   let saving = Promise.resolve()
 
@@ -75,10 +76,8 @@ export function hostParty(link: HostLink, { repository, current, bindings: bound
 
   function intent(peer: PeerId, message: GuestMessage): RejectReason | undefined {
     if (message.type === 'join') {
-      const result = bindGuest(bindings, match.setup.names, message.name, message.token)
-      if (!result.ok) return result.reason
-      bindings = result.bindings
-      joined.set(peer, result.player)
+      // The players are locked once the match starts: a phone the lobby did not bind watches.
+      joined.set(peer, bindings[message.token] ?? null)
       changed()
       return undefined
     }
@@ -111,6 +110,9 @@ export function hostParty(link: HostLink, { repository, current, bindings: bound
   link.onDisconnect((peer) => {
     if (joined.delete(peer)) changed()
   })
+
+  // The guests handed over by the lobby get the match straight away.
+  if (joined.size > 0) changed()
 
   return {
     getState: () => state,

@@ -33,10 +33,20 @@ export interface HostLobby {
   movePlayer(from: number, to: number): void
   /** "I'm playing": puts the admin in the players under `name`, or takes them out (null). False if the name is taken. */
   setAdmin(name: string | null): boolean
-  /** Stops answering on the link, which stays open: the match takes it over. */
-  release(): void
-  /** Ends the party: every guest is disconnected and the room code freed. */
+  /**
+   * Stops answering on the link and hands it over, open, to the match
+   * (see hostParty), with the guests joined; closing the lobby then leaves it open.
+   */
+  release(): Handover
+  /** Ends the party: every guest is disconnected and the room code freed. Does nothing once released. */
   close(): void
+}
+
+/** What the lobby hands over to the match when it starts. */
+export interface Handover {
+  link: HostLink
+  /** The guests' phones joined, by connection, with the player token each joined with. */
+  guests: ReadonlyMap<PeerId, string>
 }
 
 interface Seat {
@@ -58,6 +68,7 @@ export function hostLobby(link: HostLink, { admin }: { admin: string | null }): 
   /** Joined guests' phones, by the token they joined with. */
   const peers = new Map<PeerId, string>()
   const subscribers = new Set<() => void>()
+  let released = false
 
   const isOnline = (holder: string | null) => holder === HOST || (holder !== null && [...peers.values()].includes(holder))
   const deviceOf = (holder: string | null) => (holder === HOST ? 'host' : holder === null ? null : 'guest')
@@ -164,8 +175,13 @@ export function hostLobby(link: HostLink, { admin }: { admin: string | null }): 
       changed()
       return true
     },
-    release: () => unsubscribe.forEach((stop) => stop()),
-    close: () => {
+    release() {
+      released = true
+      unsubscribe.forEach((stop) => stop())
+      return { link, guests: new Map(peers) }
+    },
+    close() {
+      if (released) return
       unsubscribe.forEach((stop) => stop())
       link.close()
     },

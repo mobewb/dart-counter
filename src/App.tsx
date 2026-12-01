@@ -6,6 +6,7 @@ import { leaveMatch, newCurrentMatch, resumeMatch, saveProgress } from './applic
 import type { CurrentMatch, MatchRepository } from './application/match-repository'
 import { rematch as dealRematch } from './application/match-setup'
 import type { MatchSetup } from './application/modes'
+import { hostParty, type HostParty } from './application/party/host'
 import type { PartyTransport } from './application/party/transport'
 import { requestPersistentStorage } from './infrastructure/persistent-storage'
 import { loadLastSetup, loadSettings, saveLastSetup, saveSettings, type Settings } from './infrastructure/preferences'
@@ -13,8 +14,9 @@ import { CelebrateProvider } from './ui/celebrate'
 import { GameScreen } from './ui/GameScreen'
 import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
-import { HostLobby } from './ui/party/HostLobby'
+import { HostLobby, type PartyStart } from './ui/party/HostLobby'
 import { JoinParty } from './ui/party/JoinParty'
+import { HostMatch } from './ui/party/PartyMatch'
 import { useRoute } from './ui/route'
 import { Setup } from './ui/Setup'
 
@@ -30,6 +32,8 @@ interface Props {
 export function App({ repository, transport }: Props) {
   const [route, go] = useRoute()
   const [hosting, setHosting] = useState(false)
+  /** The party this phone hosts, once its match started. */
+  const [party, setParty] = useState<HostParty | null>(null)
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
@@ -70,6 +74,14 @@ export function App({ repository, transport }: Props) {
     saveLastSetup(setup)
     requestPersistentStorage()
     repository.saveCurrent(match).catch(warn)
+    return match
+  }
+
+  // The host's phone keeps the match as on a single device; the party sends it to the guests.
+  const startParty = ({ setup, link, guests, bindings }: PartyStart) => {
+    const match = start(setup)
+    setParty(hostParty(link, { repository, current: match, bindings, guests }))
+    setHosting(false)
   }
 
   const record = useCallback(
@@ -85,14 +97,21 @@ export function App({ repository, transport }: Props) {
     leaveMatch(repository).catch(warn)
     setCurrent(null)
   }
+  const endParty = () => {
+    party?.close()
+    setParty(null)
+    exit()
+  }
 
   return (
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
           <JoinParty key={route.code} transport={transport} code={route.code} onLeave={() => go({ screen: 'home' })} />
+        ) : party && current ? (
+          <HostMatch key={current.id} party={party} past={past} settings={settings} onExit={endParty} />
         ) : hosting ? (
-          <HostLobby transport={transport} initial={last} onLeave={() => setHosting(false)} />
+          <HostLobby transport={transport} initial={last} onStart={startParty} onLeave={() => setHosting(false)} />
         ) : resuming ? null : showHistory && !current ? (
           <History repository={repository} onBack={() => setShowHistory(false)} />
         ) : !current ? (

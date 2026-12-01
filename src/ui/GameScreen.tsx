@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { newlyUnlocked, visitHighlight, type AchievementId, type Played } from '../application/achievements'
 import type { Match } from '../application/match'
 import { toMatchSetup, type GameModeId, type Setup } from '../application/modes'
@@ -9,7 +9,7 @@ import { useCelebrate, useTaps } from './celebrate'
 import { ConfirmDialog } from './ConfirmDialog'
 import { dartLabel, spokenDart } from './dartLabel'
 import { Dartboard } from './Dartboard'
-import { useI18n } from './i18n'
+import { useI18n, type Key } from './i18n'
 import { Keypad } from './Keypad'
 import type { Settings } from '../infrastructure/preferences'
 import { registry } from './registry'
@@ -17,17 +17,47 @@ import { SegControl } from './SegControl'
 import { useCaller } from './use-caller'
 import { useMatch } from './use-match'
 
-interface Props<K extends GameModeId> {
+/** What the match screen shows around the match, whoever holds it. */
+interface ScreenProps {
+  /** The match history before this match, once loaded: to tell what it unlocks. */
+  past?: readonly Played[]
+  settings: Settings
+  /** Absent: the winner screen offers no rematch. */
+  onRematch?: () => void
+  onExit: () => void
+}
+
+interface Props<K extends GameModeId> extends ScreenProps {
   setup: Setup<K>
   /** The dart log the screen opens with, when resuming a saved match. */
   initialDarts?: readonly Dart[]
   /** Called with the match after every dart or undo. */
   onProgress: (match: Match<K>) => void
-  /** The match history before this match, once loaded: to tell what it unlocks. */
-  past?: readonly Played[]
-  settings: Settings
-  onRematch: () => void
-  onExit: () => void
+}
+
+/** What leaving the match asks first, and the winner screen's way out. */
+export interface ExitCopy {
+  title: Key
+  hint: Key
+  confirm: Key
+  /** The winner screen's button. */
+  done: Key
+}
+
+const QUIT: ExitCopy = { title: 'confirmQuit', hint: 'quitHint', confirm: 'quit', done: 'newGame' }
+
+export interface MatchScreenProps<K extends GameModeId> extends ScreenProps {
+  /** The match, held by the caller: this phone's own, or a party's. */
+  match: Match<K>
+  onHit: (dart: Dart) => void
+  onUndo: () => void
+  /** This phone may enter the next dart, e.g. it is its side's turn in a party. */
+  canThrow?: boolean
+  /** This phone may take back the last dart. */
+  canUndo: boolean
+  exit?: ExitCopy
+  /** A party's line about this phone, in the turn: "Your turn", spectator, sound… */
+  status?: ReactNode
 }
 
 function useWakeLock(enabled: boolean) {
@@ -62,20 +92,26 @@ function useHighlights(match: Match) {
   }, [match.darts])
 }
 
-/** The game screen of every mode; the mode's view fills in its own parts. */
-export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgress, past, settings, onRematch, onExit }: Props<K>) {
-  const { t, lang } = useI18n()
-  const { findEgg, confetti } = useCelebrate()
-  const { names } = setup
-  const view = registry[setup.mode]
-  const { match, hit: record, undo } = useMatch(setup, initialDarts)
-  const { state, sideNames: sides, round } = match
-  const dartCount = match.darts.length
+/** The game screen of a match on this phone alone: it holds the match and reports each change. */
+export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgress, ...screen }: Props<K>) {
+  const { match, hit, undo } = useMatch(setup, initialDarts)
   // Report changes only, not the log the screen opened with.
   const opened = useRef(match.darts)
   useEffect(() => {
     if (match.darts !== opened.current) onProgress(match)
   }, [match, onProgress])
+  return <MatchScreen match={match} onHit={hit} onUndo={undo} canUndo={match.darts.length > 0} {...screen} />
+}
+
+/** The game screen of every mode; the mode's view fills in its own parts. */
+export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo: undo, canThrow = true, canUndo, exit = QUIT, status, past, settings, onRematch, onExit }: MatchScreenProps<K>) {
+  const { t, lang } = useI18n()
+  const { findEgg, confetti } = useCelebrate()
+  const { setup } = match
+  const { names } = setup
+  const view = registry[setup.mode]
+  const { state, sideNames: sides, round } = match
+  const dartCount = match.darts.length
   const [input, setInput] = useState<'board' | 'pad'>('board')
   useWakeLock(view.keepAwake ?? false)
   useCaller(match, settings)
@@ -92,7 +128,8 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
       {view.details(match.stats[player]!, t).map((chip) => <span key={chip}>{chip}</span>)}
     </div>
   )
-  const hit = (dart: Dart) => !locked && record(dart)
+  const blocked = locked || !canThrow
+  const hit = (dart: Dart) => !blocked && record(dart)
   // What each player earned for the first time, once the match is won.
   const unlocks = useMemo(
     () => (finished && past ? newlyUnlocked(past, { setup: toMatchSetup(setup), darts: [...match.darts], finishedAt: Date.now() }) : []),
@@ -112,7 +149,7 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
       <header className="topbar" data-testid="topbar" inert={finished}>
         <button className="ghost" onClick={quit} aria-label={t('quit')}>✕<span className="label"> {t('quit')}</span></button>
         <div className="topbar__info">{info}</div>
-        <button className="ghost undo" onClick={undo} disabled={dartCount === 0 || locked} aria-label={t('undo')}>↶<span className="label"> {t('undo')}</span></button>
+        <button className="ghost undo" onClick={undo} disabled={!canUndo || locked} aria-label={t('undo')}>↶<span className="label"> {t('undo')}</span></button>
       </header>
 
       <div className="game__board" data-testid="scoreboard" inert={finished}>{board}</div>
@@ -140,6 +177,7 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
           })}
         </div>
         {afterTurn}
+        {status}
       </section>
 
       <section className="input" data-testid="input" inert={finished}>
@@ -156,11 +194,11 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
         />
         {input === 'board' ? (
           <>
-            <Dartboard label={t('board')} onHit={hit} disabled={finished || locked} targets={targets} marked={marked} aim={aim} />
-            <button className="miss" disabled={finished || locked} onClick={() => hit({ segment: 0, multiplier: 1 })}>{t('miss')}</button>
+            <Dartboard label={t('board')} onHit={hit} disabled={finished || blocked} targets={targets} marked={marked} aim={aim} />
+            <button className="miss" disabled={finished || blocked} onClick={() => hit({ segment: 0, multiplier: 1 })}>{t('miss')}</button>
           </>
         ) : (
-          <Keypad onHit={hit} disabled={finished || locked} targets={targets} marked={marked} aim={aim} aimLabel={aimLabel} />
+          <Keypad onHit={hit} disabled={finished || blocked} targets={targets} marked={marked} aim={aim} aimLabel={aimLabel} />
         )}
       </section>
 
@@ -210,23 +248,23 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
               </section>
             )}
             <div className="overlay__actions">
-              <button className="ghost" onClick={undo}>↶ {t('undo')}</button>
-              <button className="cta" autoFocus onClick={onRematch}>{t('rematch')}</button>
-              <button className="ghost" onClick={onExit}>{t('newGame')}</button>
+              {canUndo && <button className="ghost" onClick={undo}>↶ {t('undo')}</button>}
+              {onRematch && <button className="cta" autoFocus onClick={onRematch}>{t('rematch')}</button>}
+              <button className={onRematch ? 'ghost' : 'cta'} autoFocus={!onRematch} onClick={onExit}>{t(exit.done)}</button>
             </div>
           </div>
         </div>
       )}
       <ConfirmDialog
         open={quitting}
-        title={t('confirmQuit')}
-        confirmLabel={t('quit')}
+        title={t(exit.title)}
+        confirmLabel={t(exit.confirm)}
         cancelLabel={t('keepPlaying')}
         danger
         onConfirm={onExit}
         onCancel={() => setQuitting(false)}
       >
-        {t('quitHint')}
+        {t(exit.hint)}
       </ConfirmDialog>
     </main>
   )

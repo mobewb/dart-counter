@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MAX_TEAMS } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
-import { hostLobby, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer } from '../../application/party/lobby'
+import type { Bindings } from '../../application/party/bindings'
+import { hostLobby, type Handover, type HostLobby as Lobby, type HostLobbyState, type LobbyPlayer } from '../../application/party/lobby'
 import { openRoom } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
 import { loadPartyNames, rememberPartyName } from '../../infrastructure/preferences'
@@ -40,15 +41,22 @@ function useLobby(transport: PartyTransport, admin: string): [Opening, () => voi
   return [opening, () => setAttempt((n) => n + 1)]
 }
 
+/** The match the admin starts, and the lobby's link and guests it takes over. */
+export interface PartyStart extends Handover {
+  setup: MatchSetup
+  bindings: Bindings
+}
+
 interface Props {
   transport: PartyTransport
   /** The last match's setup, to pre-fill the game settings. */
   initial?: MatchSetup
+  onStart: (start: PartyStart) => void
   onLeave: () => void
 }
 
 /** The admin's phone before the match: the invite, the game settings and the players. */
-export function HostLobby({ transport, initial, onLeave }: Props) {
+export function HostLobby({ transport, initial, onStart, onLeave }: Props) {
   const { t } = useI18n()
   const [admin] = useState(() => loadPartyNames()[0] ?? t('host'))
   const [opening, retry] = useLobby(transport, admin)
@@ -69,15 +77,26 @@ export function HostLobby({ transport, initial, onLeave }: Props) {
           <button className="draw-btn" onClick={retry}>{t('retry')}</button>
         </section>
       )}
-      {opening.status === 'open' && <OpenLobby lobby={opening.lobby} admin={admin} game={game} />}
+      {opening.status === 'open' && <OpenLobby lobby={opening.lobby} admin={admin} game={game} onStart={onStart} />}
     </main>
   )
 }
 
-function OpenLobby({ lobby, admin, game }: { lobby: Lobby; admin: string; game: GameSettings }) {
+function OpenLobby({ lobby, admin, game, onStart }: { lobby: Lobby; admin: string; game: GameSettings; onStart: (start: PartyStart) => void }) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
   const roster = useRoster(state.players.map((p) => p.name))
+  const [cannotStart, setCannotStart] = useState(false)
+  // The player list locks: the match takes the lobby's link and guests over.
+  const start = () => {
+    let setup: MatchSetup
+    try {
+      setup = game.start(roster.request())
+    } catch {
+      return setCannotStart(true)
+    }
+    onStart({ setup, bindings: state.bindings, ...lobby.release() })
+  }
   return (
     <>
       <Invite code={state.code} />
@@ -92,6 +111,8 @@ function OpenLobby({ lobby, admin, game }: { lobby: Lobby; admin: string; game: 
           <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', roster.starterName)}</p>
         </section>
       )}
+      {cannotStart && <p className="hint" role="alert">{t('cannotStart')}</p>}
+      <button className="cta" onClick={start} disabled={state.players.length === 0 || !roster.canStart}>{t('startMatch')}</button>
     </>
   )
 }

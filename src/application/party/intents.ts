@@ -1,5 +1,6 @@
 import type { Match } from '../match'
 import { sidesOf } from '../match-setup'
+import type { PartyPlayer } from './protocol'
 
 /** The side a player plays for. */
 const sideOf = (match: Match, player: number) => sidesOf(match.setup).findIndex((members) => members.includes(player))
@@ -17,4 +18,12 @@ export function mayThrow(match: Match, player: number): boolean {
 export function mayUndo(match: Match, player: number): boolean {
   const last = match.steps.at(-1)
   return match.state.status !== 'finished' && last !== undefined && last.side === sideOf(match, player)
+}
+
+/**
+ * The players whose darts the admin enters on the host's phone: the admin's
+ * own and those with no guest's phone. Every other player enters their own.
+ */
+export function hostPlayers(players: readonly PartyPlayer[]): number[] {
+  return players.flatMap((player, index) => (player.guest ? [] : [index]))
 }

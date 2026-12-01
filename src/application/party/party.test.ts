@@ -9,6 +9,7 @@ import { startMatch, type MatchRequest } from '../match-setup'
 import { gameModes, type GameModeId, type MatchSetup } from '../modes'
 import { guestParty } from './guest'
 import { hostParty } from './host'
+import { hostLobby } from './lobby'
 import { PROTOCOL_VERSION } from './protocol'
 
 function memoryRepository(): MatchRepository & { current(): CurrentMatch | undefined } {
@@ -32,10 +33,12 @@ const s = (segment: number): Dart => ({ segment, multiplier: 1 })
 const CODE = 'ABC234'
 const clock = startMatch({ mode: 'clock', names: ['Ann', 'Bob'], options: {} })
 
+/** A match started from a lobby where each player joined from their own phone, with the token `token-<name>`. */
 async function party(setup: MatchSetup = clock) {
   const transport = createMemoryTransport()
   const repository = memoryRepository()
-  const host = hostParty(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1') })
+  const bindings = Object.fromEntries(setup.names.map((name, player) => [`token-${name}`, player]))
+  const host = hostParty(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
   const join = async (name: string, token = `token-${name}`) => {
     const guest = guestParty(await transport.join(CODE), { name, token })
     await settle()
@@ -45,25 +48,18 @@ async function party(setup: MatchSetup = clock) {
 }
 
 describe('joining a party', () => {
-  it('binds a guest to the player of the same name, and sends them the match', async () => {
+  it('gives a guest the player their phone was bound to in the lobby, and sends them the match', async () => {
     const { host, join } = await party()
-    const ann = await join('ann')
+    const ann = await join('Ann')
     expect(ann.getState()).toMatchObject({
       status: 'joined',
       you: 0,
       matchId: 'm1',
-      players: [{ name: 'Ann', guest: true, online: true }, { name: 'Bob', guest: false, online: false }],
+      players: [{ name: 'Ann', guest: true, online: true }, { name: 'Bob', guest: true, online: false }],
       rejection: null,
     })
     expect(ann.getState().match?.darts).toEqual([])
     expect(host.getState().players[0]).toEqual({ name: 'Ann', guest: true, online: true })
-  })
-
-  it('turns down a name another guest holds', async () => {
-    const { join } = await party()
-    await join('Ann')
-    const impostor = await join('Ann', 'other-token')
-    expect(impostor.getState()).toMatchObject({ status: 'joining', rejection: 'nameTaken' })
   })
 
   it('gives a guest coming back with their token the same player', async () => {
@@ -95,6 +91,35 @@ describe('joining a party', () => {
     bob.close()
     await settle()
     expect(ann.getState().players.map((p) => p.online)).toEqual([true, false])
+  })
+})
+
+describe('starting the match from the lobby', () => {
+  it('hands the lobby\'s guests over to the match: they follow it without joining again', async () => {
+    const transport = createMemoryTransport()
+    const lobby = hostLobby(await transport.host(CODE), { admin: 'Max' })
+    const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
+    await settle()
+    const { link, guests } = lobby.release()
+    const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
+    const host = hostParty(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: lobby.getState().bindings, guests })
+    await settle()
+    expect(ann.getState()).toMatchObject({ status: 'joined', matchId: 'm1', you: 1 })
+    expect(host.getState().players[1]).toEqual({ name: 'Ann', guest: true, online: true })
+
+    // The lobby's screen goes; the match keeps the link.
+    lobby.close()
+    host.throwDart(s(1))
+    await settle()
+    expect(ann.getState()).toMatchObject({ status: 'joined' })
+    expect(ann.getState().match?.darts).toEqual([s(1)])
+  })
+
+  it('locks the players: a phone that was not in the lobby watches, whatever its name', async () => {
+    const { host, join } = await party()
+    const late = await join('Bob', 'late-token')
+    expect(late.getState()).toMatchObject({ status: 'joined', you: null, rejection: null })
+    expect(host.getState().players[1]).toEqual({ name: 'Bob', guest: true, online: false })
   })
 })
 
@@ -184,7 +209,7 @@ describe('protocol versions', () => {
     link.send({ v: PROTOCOL_VERSION + 1, type: 'join', name: 'Ann', token: 't' })
     await settle()
     expect(replies).toEqual([{ v: PROTOCOL_VERSION, type: 'versionMismatch', version: PROTOCOL_VERSION }])
-    expect(host.getState().players[0]?.guest).toBe(false)
+    expect(host.getState().players[0]?.online).toBe(false)
   })
 
   it('tells a guest whose host is on another version that the app is outdated', async () => {

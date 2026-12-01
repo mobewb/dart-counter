@@ -726,3 +726,10 @@ button.team-badge { min-height: 44px; }
 .lobby-player__status.is-online { color: var(--accent); }
 .lobby-player__actions { display: flex; flex: none; }
 .lobby-player select { min-width: 0; max-width: 40%; background: rgb(0 0 0 / 0.35); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 8px; font: inherit; }
+
+/* Party: a guest's line in the match's turn: their turn, or watching, and the sound on this phone. */
+.party-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.party-status .hint { margin: 0; flex: 1; min-width: 0; }
+.party-status__sound { margin-left: auto; font-size: 0.8rem; }
+.party-status__sound[aria-pressed='true'] { color: var(--accent); }
+.chip--your-turn { background: rgb(198 255 61 / 0.16); color: var(--accent); border: 1px solid rgb(198 255 61 / 0.45); font-weight: 800; }

@@ -103,6 +103,21 @@ export function hostLobby(page: Page) {
     player: (name: string) => players.getByRole('listitem').filter({ hasText: name }),
     newPlayer: page.getByRole('textbox', { name: 'New player' }),
     add: page.getByRole('button', { name: 'Add', exact: true }),
+    teams: page.getByText('Teams', { exact: true }),
+  }
+}
+
+/** The admin starts the match from the lobby. */
+export async function startPartyMatch(page: Page) {
+  await page.getByRole('button', { name: 'Start the match' }).click()
+}
+
+/** What a party adds to the match screen on a guest's phone. */
+export function partyMatch(page: Page) {
+  return {
+    yourTurn: page.getByText('Your turn', { exact: true }),
+    watching: page.getByText(/You're watching/),
+    sound: page.getByRole('button', { name: 'Sound on this phone' }),
   }
 }
 

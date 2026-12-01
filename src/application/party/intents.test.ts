@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Dart } from '../../domain'
 import { openMatch } from '../match'
 import { startMatch } from '../match-setup'
-import { mayThrow, mayUndo } from './intents'
+import { hostPlayers, mayThrow, mayUndo } from './intents'
 
 const miss: Dart = { segment: 0, multiplier: 1 }
 const misses = (n: number) => Array.from({ length: n }, () => miss)
@@ -54,5 +54,12 @@ describe('who may undo', () => {
   it('lets a team member undo their side\'s darts, whoever entered them', () => {
     expect(mayUndo(openMatch(teams, misses(1)), 2)).toBe(true)
     expect(mayUndo(openMatch(teams, misses(1)), 1)).toBe(false)
+  })
+})
+
+describe('the players the host\'s phone enters darts for', () => {
+  it('are the admin and the players with no guest\'s phone', () => {
+    const players = [{ name: 'Max', guest: false, online: false }, { name: 'Ann', guest: true, online: true }, { name: 'Cid', guest: false, online: false }, { name: 'Bob', guest: true, online: false }]
+    expect(hostPlayers(players)).toEqual([0, 2])
   })
 })

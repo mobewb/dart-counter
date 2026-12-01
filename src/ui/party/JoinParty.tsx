@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { guestParty, type GuestParty } from '../../application/party/guest'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
 import { readRoomCode } from '../../application/party/room-code'
 import type { PartyTransport } from '../../application/party/transport'
 import { loadPartyNames, partyToken, rememberPartyName } from '../../infrastructure/preferences'
 import { useI18n } from '../i18n'
+import { GuestMatch } from './PartyMatch'
 
 interface Props {
   transport: PartyTransport
@@ -43,6 +44,34 @@ export function JoinParty({ transport, code, onLeave }: Props) {
     }
   }
 
+  if (guest) return <Following guest={guest} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
+  return (
+    <Shell onLeave={onLeave}>
+      <section className="card">
+        {code ? (
+          <>
+            <h2>{t('roomCode')}</h2>
+            <p className="room-code">{code}</p>
+          </>
+        ) : (
+          <div className="names">
+            <input value={typedCode} maxLength={9} autoCapitalize="characters" autoComplete="off" aria-label={t('roomCode')} placeholder={t('roomCode')} onChange={(e) => (setTypedCode(e.target.value), setBadCode(false))} />
+          </div>
+        )}
+        {badCode && <p className="hint" role="alert">{t('badCode')}</p>}
+        <NameForm name={name} remembered={remembered} onName={setName} />
+        {connection.status === 'unreachable' && <p className="hint" role="alert">{t('unreachable')}</p>}
+        <button className="cta" onClick={join} disabled={connection.status === 'connecting' || !name.trim()}>
+          {connection.status === 'connecting' ? t('joining') : t('join')}
+        </button>
+      </section>
+    </Shell>
+  )
+}
+
+/** The join screen's frame, up to the match. */
+function Shell({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
+  const { t } = useI18n()
   return (
     <main className="screen setup party">
       <header className="topbar">
@@ -50,28 +79,7 @@ export function JoinParty({ transport, code, onLeave }: Props) {
         <h1 className="topbar__info"><strong>{t('joinParty')}</strong></h1>
         <span />
       </header>
-      {guest ? (
-        <Following guest={guest} name={name} onName={setName} onJoin={join} onLeave={onLeave} />
-      ) : (
-        <section className="card">
-          {code ? (
-            <>
-              <h2>{t('roomCode')}</h2>
-              <p className="room-code">{code}</p>
-            </>
-          ) : (
-            <div className="names">
-              <input value={typedCode} maxLength={9} autoCapitalize="characters" autoComplete="off" aria-label={t('roomCode')} placeholder={t('roomCode')} onChange={(e) => (setTypedCode(e.target.value), setBadCode(false))} />
-            </div>
-          )}
-          {badCode && <p className="hint" role="alert">{t('badCode')}</p>}
-          <NameForm name={name} remembered={remembered} onName={setName} />
-          {connection.status === 'unreachable' && <p className="hint" role="alert">{t('unreachable')}</p>}
-          <button className="cta" onClick={join} disabled={connection.status === 'connecting' || !name.trim()}>
-            {connection.status === 'connecting' ? t('joining') : t('join')}
-          </button>
-        </section>
-      )}
+      {children}
     </main>
   )
 }
@@ -100,10 +108,20 @@ interface FollowingProps {
   onLeave: () => void
 }
 
-/** The lobby as a guest sees it, once connected. */
+/** The party as a guest sees it, once connected: the lobby, then the match. */
 function Following({ guest, name, onName, onJoin, onLeave }: FollowingProps) {
-  const { t } = useI18n()
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
+  const { match } = state
+  if (state.status === 'joined' && match) return <GuestMatch guest={guest} state={{ ...state, match }} onLeave={onLeave} />
+  return (
+    <Shell onLeave={onLeave}>
+      <Lobby guest={guest} state={state} name={name} onName={onName} onJoin={onJoin} onLeave={onLeave} />
+    </Shell>
+  )
+}
+
+function Lobby({ state, name, onName, onJoin, onLeave }: FollowingProps & { state: GuestPartyState }) {
+  const { t } = useI18n()
 
   if (state.status === 'outdated') {
     return (
