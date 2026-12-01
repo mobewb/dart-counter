@@ -2,6 +2,9 @@ import { modules, toMatchSetup, type GameModeId, type MatchSetup, type OptionsOf
 
 export const MAX_TEAMS = 4
 
+/** The most players a match takes, on one device or in a party. */
+export const MAX_PLAYERS = 8
+
 /**
  * Groups players by team number (one number per player). Teams come in
  * number order, members in the players' order; unused numbers are skipped.
@@ -10,6 +13,29 @@ export function teamsFrom(assignment: readonly number[]): Sides {
   const numbers = [...new Set(assignment)].sort((a, b) => a - b)
   return numbers.map((n) => assignment.flatMap((team, player) => (team === n ? [player] : [])))
 }
+
+/** The players' sides as picked before a match: team play on or off, each player's team number, and the starter drawn. */
+export interface SidesPick {
+  playerCount: number
+  teamPlay: boolean
+  /** One team number per player; used in team play only. */
+  teams: readonly number[]
+  starter: number
+}
+
+/**
+ * The sides a pick makes: one per player, or one per team in team play
+ * (which takes 2 players or more, and 2 teams to start). The starter falls
+ * back to the first side when the sides shrank below it.
+ */
+export function pickSides({ playerCount, teamPlay, teams, starter }: SidesPick): { teamMode: boolean; sides: Sides; starter: number; canStart: boolean } {
+  const teamMode = teamPlay && playerCount >= 2
+  const sides = teamMode ? teamsFrom(teams.slice(0, playerCount)) : Array.from({ length: playerCount }, (_, i) => [i])
+  return { teamMode, sides, starter: starter < sides.length ? starter : 0, canStart: !teamMode || sides.length >= 2 }
+}
+
+/** Draws who throws first among `sideCount` sides. */
+export const drawStarter = (sideCount: number, random: Random = Math.random): number => Math.floor(random() * sideCount)
 
 /** Who plays: the player names, and the teams in team play. */
 type Players = Pick<MatchSetup, 'names' | 'teams'>
@@ -53,6 +79,7 @@ function starterOf(starter: number | undefined, sides: number): { starter?: numb
 function setupFor<K extends GameModeId>(request: Request<K>, random: Random): Setup<K> {
   const { mode, names } = request
   const module = modules[mode]
+  if (names.length > MAX_PLAYERS) throw new Error(`A match takes ${MAX_PLAYERS} players at most`)
   const teams = request.teams && teamsFrom(request.teams)
   if (teams && (teams.length < 2 || teams.length > MAX_TEAMS)) throw new Error(`Team play needs 2 to ${MAX_TEAMS} teams`)
   const sides = teams?.length ?? names.length
