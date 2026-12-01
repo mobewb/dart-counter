@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rematch, startMatch } from './match-setup'
+import { drawStarter, pickSides, rematch, startMatch } from './match-setup'
 
 const names = ['Ann', 'Bob']
 const rules = { startScore: 501, doubleIn: false, doubleOut: true, legsToWinSet: 3, setsToWinMatch: 1 }
@@ -123,5 +123,29 @@ describe('rematch', () => {
     expect(again.names).toEqual(names)
     expect(again.config.playerCount).toBe(2)
     expect(again.config.targets).not.toEqual(first.config.targets)
+  })
+})
+
+describe('picking the sides before a match', () => {
+  it('makes one side per player, unless in team play', () => {
+    expect(pickSides({ playerCount: 3, teamPlay: false, teams: [0, 1, 0], starter: 2 })).toEqual({ teamMode: false, sides: [[0], [1], [2]], starter: 2, canStart: true })
+  })
+
+  it('makes one side per team in team play, in team number order', () => {
+    expect(pickSides({ playerCount: 3, teamPlay: true, teams: [1, 0, 1], starter: 1 })).toEqual({ teamMode: true, sides: [[1], [0, 2]], starter: 1, canStart: true })
+  })
+
+  it('needs two teams to start in team play, and two players for team play at all', () => {
+    expect(pickSides({ playerCount: 2, teamPlay: true, teams: [0, 0], starter: 0 })).toMatchObject({ teamMode: true, sides: [[0, 1]], canStart: false })
+    expect(pickSides({ playerCount: 1, teamPlay: true, teams: [0], starter: 0 })).toMatchObject({ teamMode: false, sides: [[0]], canStart: true })
+  })
+
+  it('falls back to the first side when the starter drawn is no longer a side', () => {
+    expect(pickSides({ playerCount: 2, teamPlay: false, teams: [0, 1], starter: 3 }).starter).toBe(0)
+  })
+
+  it('draws the starter among the sides with the random source given', () => {
+    expect(drawStarter(4, () => 0.99)).toBe(3)
+    expect(drawStarter(4, () => 0)).toBe(0)
   })
 })

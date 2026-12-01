@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { MAX_PLAYERS, MAX_TEAMS } from '../../application/match-setup'
+import { drawStarter, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../../application/match-setup'
 import type { MatchSetup } from '../../application/modes'
 import type { Bindings } from '../../application/party/bindings'
 import { hostedLobby, openLobbyRoom, savedLobby } from '../../application/party/hosting'
@@ -107,13 +107,13 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
 function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: PartyLobby; store: PartyStore; admin: string; playing: boolean; game: GameSettings; onStart: (start: PartyStart) => void }) {
   const { t } = useI18n()
   const state = useSyncExternalStore(lobby.subscribe, lobby.getState)
-  const roster = useRoster(state.players.map((p) => p.name))
+  const sides = useSides(state.players.map((p) => p.name))
   const [cannotStart, setCannotStart] = useState(false)
   // The player list locks: the match takes the lobby's link and guests over.
   const start = () => {
     let setup: MatchSetup
     try {
-      setup = game.start(roster.request())
+      setup = game.start(sides.request())
     } catch {
       return setCannotStart(true)
     }
@@ -123,18 +123,18 @@ function OpenLobby({ lobby, store, admin, playing, game, onStart }: { lobby: Par
     <>
       <Invite code={state.code} />
       <GameSettingsCards settings={game} pickerOpen={false} />
-      <Players lobby={lobby} state={state} admin={admin} playing={playing} roster={roster} onName={store.rememberName} />
-      {roster.sideCount >= 2 && roster.canStart && (
+      <Players lobby={lobby} state={state} admin={admin} playing={playing} sides={sides} onName={store.rememberName} />
+      {sides.sideCount >= 2 && sides.canStart && (
         <section className="card">
           <div className="card__row">
             <h2>{t('whoStarts')}</h2>
-            <button className="draw-btn" onClick={roster.draw}>🎲 {t('drawStarter')}</button>
+            <button className="draw-btn" onClick={sides.draw}>🎲 {t('drawStarter')}</button>
           </div>
-          <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', roster.starterName)}</p>
+          <p className="hint" aria-live="polite">{t('startsFirst').replace('{name}', sides.starterName)}</p>
         </section>
       )}
       {cannotStart && <p className="hint" role="alert">{t('cannotStart')}</p>}
-      <button className="cta" onClick={start} disabled={state.players.length === 0 || !roster.canStart}>{t('startMatch')}</button>
+      <button className="cta" onClick={start} disabled={state.players.length === 0 || !sides.canStart}>{t('startMatch')}</button>
     </>
   )
 }
@@ -165,20 +165,18 @@ function Invite({ code }: { code: string }) {
 }
 
 /**
- * The roster's teams and starter. Teams are kept by name: guests come and go
- * and the order changes, while a player keeps their team.
+ * The lobby's sides: team play, each player's team, and the starter. Teams
+ * are kept by name: guests come and go and the order changes, while a player
+ * keeps their team.
  */
-function useRoster(names: string[]) {
+function useSides(names: string[]) {
   const [teamPlay, setTeamPlay] = useState(false)
   const [byName, setByName] = useState<Record<string, number>>({})
   const [starter, setStarter] = useState(0)
   const teamCount = Math.min(MAX_TEAMS, names.length)
   const teams = names.map((name, i) => Math.min(byName[name] ?? i % 2, Math.max(teamCount - 1, 0)))
-  const teamMode = teamPlay && names.length >= 2
-  const usedTeams = [...new Set(teams)].sort((a, b) => a - b)
-  const sideCount = teamMode ? usedTeams.length : names.length
-  const sideName = (side: number) => (teamMode ? names.filter((_, p) => teams[p] === usedTeams[side]).join(' & ') : (names[side] ?? ''))
-  const startingSide = starter < sideCount ? starter : 0
+  const { teamMode, sides, starter: startingSide, canStart } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
+  const sideCount = sides.length
   return {
     teamPlay,
     setTeamPlay,
@@ -188,28 +186,28 @@ function useRoster(names: string[]) {
       const name = names[player]
       if (name !== undefined) setByName((prev) => ({ ...prev, [name]: (teams[player]! + 1) % teamCount }))
     },
-    canStart: !teamMode || usedTeams.length >= 2,
+    canStart,
     sideCount,
-    starterName: sideName(startingSide),
-    draw: () => setStarter(Math.floor(Math.random() * sideCount)),
+    starterName: (sides[startingSide] ?? []).map((player) => names[player]).join(' & '),
+    draw: () => setStarter(drawStarter(sideCount)),
     /** The players part of the match request, for the admin to start the match with (see useGameSettings().start). */
     request: () => ({ names, teams: teamMode ? teams : undefined, starter: startingSide }),
   }
 }
 
-type Roster = ReturnType<typeof useRoster>
+type Sides = ReturnType<typeof useSides>
 
 interface PlayersProps {
   lobby: PartyLobby
   state: HostLobbyState
   admin: string
   playing: boolean
-  roster: Roster
+  sides: Sides
   /** The admin settled on their name: the phone remembers it. */
   onName: (name: string) => void
 }
 
-function Players({ lobby, state, admin, playing: wasPlaying, roster, onName }: PlayersProps) {
+function Players({ lobby, state, admin, playing: wasPlaying, sides, onName }: PlayersProps) {
   const { t } = useI18n()
   const [playing, setPlaying] = useState(wasPlaying)
   const [name, setName] = useState(admin)
@@ -217,7 +215,7 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster, onName }: P
   const [newPlayer, setNewPlayer] = useState('')
   const [newTaken, setNewTaken] = useState(false)
   const names = state.players.map((p) => p.name)
-  const { teams, cycle, teamMode } = roster
+  const { teams, cycle, teamMode } = sides
   const full = names.length >= MAX_PLAYERS
 
   const rename = (next: string) => {
@@ -275,8 +273,8 @@ function Players({ lobby, state, admin, playing: wasPlaying, roster, onName }: P
         </div>
       )}
       {newTaken && <p className="hint" role="alert">{t('nameTaken')}</p>}
-      {names.length >= 2 && <Toggle label={t('teams')} checked={roster.teamPlay} onChange={roster.setTeamPlay} />}
-      {teamMode && !roster.canStart && <p className="hint">{t('needTwoTeams')}</p>}
+      {names.length >= 2 && <Toggle label={t('teams')} checked={sides.teamPlay} onChange={sides.setTeamPlay} />}
+      {teamMode && !sides.canStart && <p className="hint">{t('needTwoTeams')}</p>}
     </section>
   )
 }

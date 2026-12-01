@@ -14,6 +14,29 @@ export function teamsFrom(assignment: readonly number[]): Sides {
   return numbers.map((n) => assignment.flatMap((team, player) => (team === n ? [player] : [])))
 }
 
+/** The players' sides as picked before a match: team play on or off, each player's team number, and the starter drawn. */
+export interface SidesPick {
+  playerCount: number
+  teamPlay: boolean
+  /** One team number per player; used in team play only. */
+  teams: readonly number[]
+  starter: number
+}
+
+/**
+ * The sides a pick makes: one per player, or one per team in team play
+ * (which takes 2 players or more, and 2 teams to start). The starter falls
+ * back to the first side when the sides shrank below it.
+ */
+export function pickSides({ playerCount, teamPlay, teams, starter }: SidesPick): { teamMode: boolean; sides: Sides; starter: number; canStart: boolean } {
+  const teamMode = teamPlay && playerCount >= 2
+  const sides = teamMode ? teamsFrom(teams.slice(0, playerCount)) : Array.from({ length: playerCount }, (_, i) => [i])
+  return { teamMode, sides, starter: starter < sides.length ? starter : 0, canStart: !teamMode || sides.length >= 2 }
+}
+
+/** Draws who throws first among `sideCount` sides. */
+export const drawStarter = (sideCount: number, random: Random = Math.random): number => Math.floor(random() * sideCount)
+
 /** Who plays: the player names, and the teams in team play. */
 type Players = Pick<MatchSetup, 'names' | 'teams'>
 

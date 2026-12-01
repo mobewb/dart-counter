@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_PLAYERS, MAX_TEAMS } from '../application/match-setup'
+import { drawStarter as drawSide, MAX_PLAYERS, MAX_TEAMS, pickSides } from '../application/match-setup'
 import { modules, type MatchSetup, type Sides } from '../application/modes'
 import type { Settings } from '../infrastructure/preferences'
 import { useCelebrate, useTaps } from './celebrate'
@@ -96,27 +96,21 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
   const cycleTeam = (player: number) =>
     setTeams((prev) => prev.map((team, i) => (i === player ? (team + 1) % teamCount : team)))
 
-  const teamMode = teamPlay && names.length >= 2
-  const usedTeams = [...new Set(teams)].sort((a, b) => a - b)
-  const enoughSides = (teamMode ? usedTeams.length : names.length) >= modules[kind].minSides
-  const canStart = (!teamMode || usedTeams.length >= 2) && enoughSides
-  const displayName = (i: number) => names[i]!.trim() || `${t('player')} ${i + 1}`
-
   // Who can throw first: one per player, or one per team. Side order matches the domain's.
-  const sideCount = teamMode ? usedTeams.length : names.length
-  const sideName = (side: number) =>
-    teamMode
-      ? teams.flatMap((n, p) => (n === usedTeams[side] ? [displayName(p)] : [])).join(' & ')
-      : displayName(side)
-  // The drawn side, falling back to the first side whenever the roster shrank below it.
-  // Derived so the render is always in range; the effect then resets the stored draw.
-  const startingSide = starter < sideCount ? starter : 0
+  // The drawn side falls back to the first side whenever the players shrank below it;
+  // derived so the render is always in range, the effect then resets the stored draw.
+  const { teamMode, sides, starter: startingSide, canStart: twoTeams } = pickSides({ playerCount: names.length, teamPlay, teams, starter })
+  const sideCount = sides.length
+  const enoughSides = sideCount >= modules[kind].minSides
+  const canStart = twoTeams && enoughSides
+  const displayName = (i: number) => names[i]!.trim() || `${t('player')} ${i + 1}`
+  const sideName = (side: number) => (sides[side] ?? []).map(displayName).join(' & ')
   useEffect(() => {
     if (starter >= sideCount) setStarter(0)
   }, [starter, sideCount])
 
   const { findEgg, confetti } = useCelebrate()
-  const drawStarter = () => setStarter(Math.floor(Math.random() * sideCount))
+  const drawStarter = () => setStarter(drawSide(sideCount))
 
   // Easter eggs.
   const [spinning, setSpinning] = useState(false)
@@ -174,12 +168,15 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
           {names.length >= 2 && <Toggle label={t('teams')} checked={teamPlay} onChange={setTeamPlay} />}
           {teamMode && (
             <div className="team-summary">
-              {usedTeams.map((team) => (
-                <p key={team}>
-                  <span className={`team-badge team-${team}`}>T{team + 1}</span>
-                  {teams.flatMap((n, i) => (n === team ? [displayName(i)] : [])).join(' & ')}
-                </p>
-              ))}
+              {sides.map((members, side) => {
+                const team = teams[members[0]!]!
+                return (
+                  <p key={team}>
+                    <span className={`team-badge team-${team}`}>T{team + 1}</span>
+                    {sideName(side)}
+                  </p>
+                )
+              })}
               <p className="hint">{canStart ? t('teamsHint') : t('needTwoTeams')}</p>
             </div>
           )}
