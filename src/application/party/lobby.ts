@@ -135,12 +135,11 @@ export function hostLobby(link: HostLink, { admin, roster, restore }: LobbyOptio
   const taken = (name: string, except?: number) => seats.some((seat, i) => i !== except && sameName(seat.name, name))
 
   function join(peer: PeerId, name: string, token: string): RejectReason | undefined {
+    // A player with no device is the admin's to link to a phone: a guest cannot take them by name.
     if (!seats.some((seat) => seat.holder === token)) {
-      const same = seats.findIndex((seat) => sameName(seat.name, name))
-      if (same >= 0 && seats[same]!.holder !== null) return 'nameTaken'
-      if (same < 0 && seats.length >= MAX_PLAYERS) return 'partyFull'
-      if (same >= 0) seats = seats.map((seat, i) => (i === same ? { ...seat, holder: token } : seat))
-      else seats = [...seats, { name: name.trim(), holder: token }]
+      if (taken(name)) return 'nameTaken'
+      if (seats.length >= MAX_PLAYERS) return 'partyFull'
+      seats = [...seats, { name: name.trim(), holder: token }]
     }
     peers.set(peer, token)
     changed()

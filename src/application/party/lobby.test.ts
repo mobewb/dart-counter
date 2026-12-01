@@ -59,9 +59,8 @@ describe('the host lobby', () => {
     expect(late.getState()).toMatchObject({ status: 'joining', rejection: 'partyFull' })
     expect(names()).toHaveLength(8)
     expect(host.addPlayer('Hal')).toBe(false)
-    // A player's own phone, and a guest named after a player with no device, still get in.
+    // A player's own phone still gets in.
     expect((await join('Ann')).getState()).toMatchObject({ status: 'joined', you: 7 })
-    expect((await join('Bea')).getState()).toMatchObject({ status: 'joined', you: 1 })
   })
 
   it('lets the admin add players with no device', async () => {
@@ -72,14 +71,14 @@ describe('the host lobby', () => {
     expect(host.getState().players[1]).toEqual({ name: 'Cid', device: null, online: false })
   })
 
-  it('binds a guest joining under the name of a player with no device', async () => {
+  it('refuses a guest the name of a player with no device: only the admin links a phone to them', async () => {
     const { host, join } = await lobby()
     host.addPlayer('Cid')
     const cid = await join('cid')
-    expect(cid.getState().you).toBe(1)
+    expect(cid.getState()).toMatchObject({ status: 'joining', rejection: 'nameTaken' })
     expect(host.getState().players).toEqual([
       { name: 'Max', device: 'host', online: true },
-      { name: 'Cid', device: 'guest', online: true },
+      { name: 'Cid', device: null, online: false },
     ])
   })
 
