@@ -1,3 +1,4 @@
+import { playerKey } from '../history'
 import type { RemovedFrom } from './protocol'
 
 /** Which player each guest's phone plays as: player token → player index. Tokens are kept by the host only. */
@@ -14,4 +15,4 @@ export const tokenOf = (bindings: Bindings, player: number): string | null =>
 export const isBound = (bindings: Bindings, player: number): boolean => tokenOf(bindings, player) !== null
 
 /** Two names are the same player's in a party: whatever their case, and spaces around. */
-export const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+export const sameName = (a: string, b: string) => playerKey(a) === playerKey(b)

@@ -5,7 +5,7 @@ import {
   type AchievementId,
   type PlayerAchievements,
 } from '../application/achievements'
-import { deleteFromHistory, loadHistory, playerRecords, type PlayerRecord } from '../application/history'
+import { deleteFromHistory, loadHistory, playerKey, playerRecords, type PlayerRecord } from '../application/history'
 import type { FinishedMatch, MatchRepository } from '../application/match-repository'
 import { sideNames } from '../application/match-setup'
 import type { FamilyId } from '../application/modes'
@@ -279,7 +279,7 @@ export function History({ repository, onBack }: Props) {
         <>
           {achievements.length === 0 && <p className="hint history__empty">{t('noAchievements')}</p>}
           {achievements.map((player) => (
-            <AchievementsCard key={player.name.toLocaleLowerCase()} player={player} />
+            <AchievementsCard key={playerKey(player.name)} player={player} />
           ))}
           <CatalogCard players={achievements} />
           <EggsCard />
@@ -287,7 +287,7 @@ export function History({ repository, onBack }: Props) {
       ) : matches.length === 0 ? (
         <p className="hint history__empty">{t('noHistory')}</p>
       ) : tab === 'players' ? (
-        records.map((record) => <PlayerCard key={record.name.toLocaleLowerCase()} record={record} />)
+        records.map((record) => <PlayerCard key={playerKey(record.name)} record={record} />)
       ) : (
         matches.map((match) => <MatchCard key={match.id} match={match} onDelete={() => setDeleting(match.id)} />)
       )}
