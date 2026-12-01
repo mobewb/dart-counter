@@ -127,3 +127,14 @@ export function rememberPartyName(name: string, store = defaultStore()): void {
   const others = loadPartyNames(store).filter((known) => known.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())
   write(store, PARTY_NAMES, JSON.stringify([trimmed, ...others].slice(0, MAX_PARTY_NAMES)))
 }
+
+const PARTY_SOUND = `${STORAGE_NAME}:party-sound`
+
+/** Whether the caller and buzzes are on, on this phone as a guest; off unless turned on here. */
+export function loadPartySound(store = defaultStore()): boolean {
+  return read(store, PARTY_SOUND) === 'on'
+}
+
+export function savePartySound(on: boolean, store = defaultStore()): void {
+  write(store, PARTY_SOUND, on ? 'on' : 'off')
+}

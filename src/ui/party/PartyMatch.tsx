@@ -3,7 +3,7 @@ import type { Played } from '../../application/achievements'
 import type { GuestParty, GuestPartyState } from '../../application/party/guest'
 import type { HostParty } from '../../application/party/host'
 import { hostPlayers, mayThrow, mayUndo } from '../../application/party/intents'
-import type { Settings } from '../../infrastructure/preferences'
+import { loadPartySound, savePartySound, type Settings } from '../../infrastructure/preferences'
 import { MatchScreen, type ExitCopy } from '../GameScreen'
 import { useI18n } from '../i18n'
 
@@ -58,12 +58,16 @@ interface GuestProps {
 /**
  * The match on a guest's phone, rebuilt from the host's snapshots: it enters
  * darts on its side's turn only, and a spectator's phone only watches. The
- * caller stays quiet unless turned on on this phone.
+ * caller stays quiet unless turned on on this phone, which remembers it.
  */
 export function GuestMatch({ guest, state, onLeave }: GuestProps) {
   const { t } = useI18n()
   const { match, matchId, you } = state
-  const [sound, setSound] = useState(false)
+  const [sound, setSound] = useState(loadPartySound)
+  const toggleSound = () => {
+    setSound(!sound)
+    savePartySound(!sound)
+  }
   const myTurn = you !== null && mayThrow(match, you)
   useTurnBuzz(myTurn)
 
@@ -74,7 +78,7 @@ export function GuestMatch({ guest, state, onLeave }: GuestProps) {
       ) : (
         myTurn && <strong className="chip chip--your-turn" role="status">{t('yourTurn')}</strong>
       )}
-      <button className="ghost party-status__sound" aria-pressed={sound} onClick={() => setSound((on) => !on)}>
+      <button className="ghost party-status__sound" aria-pressed={sound} onClick={toggleSound}>
         <span aria-hidden="true">{sound ? '🔊' : '🔈'}</span> {t('soundHere')}
       </button>
     </div>
