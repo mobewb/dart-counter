@@ -60,10 +60,10 @@ export class Room extends DurableObject<Env> {
     const goneAt = await this.ctx.storage.get<number>('goneAt')
     const held =
       secret !== undefined && (live !== undefined || (goneAt !== undefined && Date.now() < goneAt + this.grace))
-    if (held && presented !== secret) return refuse(socket, CLOSE.roomTaken, 'roomTaken')
-    if (live) close(live, CLOSE.replaced, 'replaced')
+    if (held && presented !== secret) return refuse(socket, 'roomTaken')
+    if (live) close(live, 'replaced')
     // The guests of a host it replaces come back to the new one, which then hears them connect.
-    this.guests().forEach((guest) => close(guest, CLOSE.hostGone, 'hostGone'))
+    this.guests().forEach((guest) => close(guest, 'hostGone'))
 
     const id = crypto.randomUUID()
     // A room taken back keeps its secret: if the host never hears `opened`, as on a network that drops it,
@@ -80,8 +80,8 @@ export class Room extends DurableObject<Env> {
   /** Lets a guest into the room, if a host is there and the room has space. */
   private async joinGuest(socket: WebSocket) {
     const host = await this.host()
-    if (!host) return refuse(socket, CLOSE.unreachable, 'unreachable')
-    if (this.guests().length >= this.env.MAX_GUESTS) return refuse(socket, CLOSE.roomFull, 'roomFull')
+    if (!host) return refuse(socket, 'unreachable')
+    if (this.guests().length >= this.env.MAX_GUESTS) return refuse(socket, 'roomFull')
     const peer = crypto.randomUUID()
     this.ctx.acceptWebSocket(socket, ['guest', peer])
     socket.serializeAttachment({ role: 'guest', peer, since: Date.now() } satisfies Attachment)
@@ -107,7 +107,7 @@ export class Room extends DurableObject<Env> {
     if (!guest) return
     if (frame?.t === 'send' && typeof frame.data === 'string')
       sendTo<ToGuest>(guest, { t: 'message', data: frame.data })
-    else if (frame?.t === 'drop') close(guest, CLOSE.dropped, 'dropped')
+    else if (frame?.t === 'drop') close(guest, 'dropped')
   }
 
   override async webSocketClose(socket: WebSocket) {
@@ -149,7 +149,7 @@ export class Room extends DurableObject<Env> {
       if (from.gone) continue
       const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0
       if (now - Math.max(from.since, pinged) <= this.stale) continue
-      close(socket, CLOSE.stale, 'stale')
+      close(socket, 'stale')
       await this.left(from)
     }
   }
@@ -165,7 +165,7 @@ export class Room extends DurableObject<Env> {
 
   /** The host's connection dropped: its guests are told, and the room waits for it with its secret. */
   private async hostDropped() {
-    this.guests().forEach((guest) => close(guest, CLOSE.hostGone, 'hostGone'))
+    this.guests().forEach((guest) => close(guest, 'hostGone'))
     const now = Date.now()
     await this.ctx.storage.delete('host')
     await this.ctx.storage.put('goneAt', now)
@@ -174,8 +174,8 @@ export class Room extends DurableObject<Env> {
 
   /** The host ended the room: every guest is disconnected and the code is free. */
   private async closeRoom(host: WebSocket) {
-    this.guests().forEach((guest) => close(guest, CLOSE.roomClosed, 'roomClosed'))
-    close(host, 1000, 'roomClosed')
+    this.guests().forEach((guest) => close(guest, 'roomClosed'))
+    close(host, 'roomClosed')
     await this.ctx.storage.deleteAll()
     await this.ctx.storage.deleteAlarm()
   }
@@ -217,21 +217,24 @@ function sendTo<F>(socket: WebSocket, frame: F) {
   }
 }
 
+/** Why the relay closes a connection: a key of CLOSE, which gives its close code. */
+type Reason = keyof typeof CLOSE
+
 /** Closes a connection the room keeps, marked so its close is no news to anyone. */
-function close(socket: WebSocket, code: number, reason: string) {
+function close(socket: WebSocket, reason: Reason) {
   socket.serializeAttachment({ ...attachment(socket), gone: true })
   sendTo(socket, { t: 'closed', reason })
   try {
-    socket.close(code, reason)
+    socket.close(CLOSE[reason], reason)
   } catch {
     // Already closed.
   }
 }
 
 /** Accepts a connection only to close it at once, with why. */
-function refuse(socket: WebSocket, code: number, reason: string) {
+function refuse(socket: WebSocket, reason: Reason) {
   socket.accept()
-  socket.close(code, reason)
+  socket.close(CLOSE[reason], reason)
 }
 
 /** A frame's envelope, if the message is one: fields checked where they are used. */
