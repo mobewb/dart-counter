@@ -4,7 +4,12 @@ import { startLocalRelay, TEST_LIMITS } from '../../../relay/test/local-relay'
 import { MAX_PLAYERS, startMatch } from '../../application/match-setup'
 import { toWire, type HostMessage } from '../../application/party/protocol'
 import { drawRoomCode } from '../../application/party/room-code'
-import { isTransportError, type GuestLink, type HostLink } from '../../application/party/transport'
+import {
+  isTransportError,
+  type GuestLink,
+  type HostLink,
+  type TransportFailure,
+} from '../../application/party/transport'
 import { createWebSocketTransport, type RoomSecrets } from './websocket-transport'
 
 let relay: Awaited<ReturnType<typeof startLocalRelay>>
@@ -52,7 +57,7 @@ async function rawGuest(code: string): Promise<WebSocket> {
   return socket
 }
 
-const isFailure = (failure: 'roomTaken' | 'unreachable') => (e: unknown) => isTransportError(e, failure)
+const isFailure = (failure: TransportFailure) => (e: unknown) => isTransportError(e, failure)
 
 describe('the WebSocket party transport over the relay', () => {
   it('lets a dropped host take its room back with the room secret', async () => {
@@ -158,7 +163,7 @@ describe('the WebSocket party transport over the relay', () => {
     const guests = await Promise.all(Array.from({ length: TEST_LIMITS.MAX_GUESTS }, () => device().join(code)))
     guests.forEach(track)
 
-    await expect(device().join(code)).rejects.toSatisfy(isFailure('unreachable'))
+    await expect(device().join(code)).rejects.toSatisfy(isFailure('roomFull'))
     guests[0]!.close()
     await vi.waitFor(async () => track(await device().join(code)))
   })

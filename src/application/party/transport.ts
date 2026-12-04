@@ -49,11 +49,14 @@ export interface PartyTransport {
    * transport keeps trying for a few seconds while the dead host's hold expires.
    */
   host(code: string, options?: HostOptions): Promise<HostLink>
-  /** Connects to the room under `code`. Fails with `unreachable` if no host answers. */
+  /**
+   * Connects to the room under `code`. Fails with `unreachable` if no host
+   * answers, or `roomFull` if the room has as many guests as it takes.
+   */
   join(code: string): Promise<GuestLink>
 }
 
-export type TransportFailure = 'roomTaken' | 'unreachable'
+export type TransportFailure = 'roomTaken' | 'roomFull' | 'unreachable'
 
 export type TransportError = Error & { failure: TransportFailure }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
 import { leaveJoinedParty, rememberJoinedParty, rejoinName } from '../../application/party/joining'
 import { readRoomCode } from '../../application/party/room-code'
-import type { PartyTransport } from '../../application/party/transport'
+import { isTransportError, type PartyTransport } from '../../application/party/transport'
 import type { MatchRepository } from '../../application/match-repository'
 import type { PartyStore } from '../../application/party/party-store'
 import { useI18n } from '../i18n'
@@ -24,7 +24,8 @@ interface Props {
 type Connection =
   | { status: 'form' }
   | { status: 'connecting' }
-  | { status: 'unreachable' }
+  /** Why it could not join: the room is full, or it could not be reached. */
+  | { status: 'failed'; full: boolean }
   | { status: 'connected'; guest: GuestParty }
 
 /**
@@ -64,8 +65,8 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
       rememberJoinedParty(joined, store, { code: room, name: as })
       setConnection({ status: 'connected', guest: joined })
       onJoined(room)
-    } catch {
-      setConnection({ status: 'unreachable' })
+    } catch (error) {
+      setConnection({ status: 'failed', full: isTransportError(error, 'roomFull') })
     }
   }
 
@@ -116,9 +117,9 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
           </p>
         )}
         <NameForm name={name} remembered={remembered} onName={setName} />
-        {connection.status === 'unreachable' && (
+        {connection.status === 'failed' && (
           <p className="hint" role="alert">
-            {t('unreachable')}
+            {t(connection.full ? 'roomFull' : 'unreachable')}
           </p>
         )}
         <button className="cta" onClick={() => join()} disabled={connection.status === 'connecting' || !name.trim()}>

@@ -95,7 +95,8 @@ function connect<F>(socket: WebSocket, timeout: number): Promise<{ socket: WebSo
       const first = read<F>(event)
       settle(first ? { socket, first } : 'unreachable')
     }
-    const onClose = (event: CloseEvent) => settle(event.code === CLOSE.roomTaken ? 'roomTaken' : 'unreachable')
+    const onClose = (event: CloseEvent) =>
+      settle(event.code === CLOSE.roomTaken ? 'roomTaken' : event.code === CLOSE.roomFull ? 'roomFull' : 'unreachable')
     socket.addEventListener('message', onFirst)
     socket.addEventListener('close', onClose)
     socket.addEventListener('error', () => settle('unreachable'))
@@ -217,8 +218,9 @@ export function createWebSocketTransport({
 
   async function join(code: string): Promise<GuestLink> {
     const outcome = await connect<ToGuest>(openSocket(`${url}/rooms/${code}/guest`), timeout)
-    if (typeof outcome === 'string' || outcome.first.t !== 'joined') {
-      if (typeof outcome !== 'string') outcome.socket.close()
+    if (typeof outcome === 'string') throw transportError(outcome)
+    if (outcome.first.t !== 'joined') {
+      outcome.socket.close()
       throw transportError('unreachable')
     }
     const { socket } = outcome
