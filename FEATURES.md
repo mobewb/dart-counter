@@ -262,7 +262,7 @@ See [ADR-007](docs/adr/007-multiplayer-host-authoritative-over-webrtc.md) for th
 | --- | --- |
 | Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests), oxlint and oxfmt (lint and formatting) |
 | Dependencies | `react` and `react-dom` at runtime, plus `qrcode-generator` for party invites, loaded on demand; `wrangler` (dev) runs and deploys the relay |
-| Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings, easter eggs found, and for parties: the player token, names used, a guest's sound choice, and the party hosted or joined, to pick it up after a reload); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
+| Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings, easter eggs found, and for parties: the player token, names used, a guest's sound choice, and the party hosted or joined, to pick it up after a reload, with the hosted room's secret, `dart-counter:hosted-room-secret`, to take its room code back); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
 | Backend | A static front-end, plus one small server for party mode: the relay, a Cloudflare Worker (`relay/`) with one Durable Object per room, which only forwards messages between a party's phones (ADR-008). Run it locally with `npm run relay:dev` (`ws://localhost:8787`) |
 
 ### Architecture
@@ -293,7 +293,7 @@ src/
 ├── infrastructure/          Adapters to the browser
 │   ├── indexeddb-repository.ts   MatchRepository on IndexedDB
 │   ├── party/                    Party transports: WebSocket to the relay (phones), in-memory and BroadcastChannel (tests); the party store on localStorage
-│   ├── preferences.ts            Language, last setup, sound settings, easter eggs and party data (token, names, sound, hosted and joined party) in localStorage
+│   ├── preferences.ts            Language, last setup, sound settings, easter eggs and party data (token, names, sound, hosted and joined party, room secret) in localStorage
 │   └── persistent-storage.ts     Asks the browser not to evict our data
 └── ui/                      React
     ├── registry.ts            One view per game mode, history chips per rule family
