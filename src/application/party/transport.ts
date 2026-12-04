@@ -17,6 +17,12 @@ export interface HostLink {
   onConnect(listener: (peer: PeerId) => void): Unsubscribe
   onMessage(listener: (peer: PeerId, message: unknown) => void): Unsubscribe
   onDisconnect(listener: (peer: PeerId) => void): Unsubscribe
+  /**
+   * The room is lost for good: another connection took it back with its
+   * secret, or the transport could not take it back after a drop. Nothing
+   * comes through the link any more; the code is no longer this host's.
+   */
+  onLost(listener: () => void): Unsubscribe
   /** Drops one guest's connection. */
   disconnect(peer: PeerId): void
   /** Ends the room: every guest is disconnected and the code is free again. */

@@ -59,6 +59,8 @@ export function createMemoryTransport(): PartyTransport {
       onConnect: connected.add,
       onMessage: received.add,
       onDisconnect: left.add,
+      // A room in memory is never lost: no other host can take it back.
+      onLost: () => () => {},
       disconnect: drop,
       close: () => {
         if (rooms.get(code) === room) rooms.delete(code)

@@ -22,8 +22,9 @@ function device(secrets: RoomSecrets = storedSecrets(), socket?: (url: string) =
 /** A device whose connections the test can cut, as a network blip would. */
 function flakyDevice() {
   const sockets: WebSocket[] = []
-  const transport = device(storedSecrets(), (url) => track(sockets[sockets.push(new WebSocket(url)) - 1]!))
-  return { transport, cut: () => sockets.at(-1)!.close(), sockets }
+  const secrets = storedSecrets()
+  const transport = device(secrets, (url) => track(sockets[sockets.push(new WebSocket(url)) - 1]!))
+  return { transport, cut: () => sockets.at(-1)!.close(), sockets, secrets }
 }
 
 function storedSecrets(): RoomSecrets & { map: Map<string, string> } {
@@ -222,6 +223,30 @@ describe('the WebSocket party transport over the relay', () => {
 
     const host = track(await reloaded.host(code, { reclaim: true }))
     expect(host.code).toBe(code)
+  })
+
+  it('tells the host its room is lost when it can no longer take it back', async () => {
+    const code = drawRoomCode()
+    const flaky = flakyDevice()
+    const host = track(await flaky.transport.host(code))
+    const lost = vi.fn()
+    host.onLost(lost)
+    // Its secret no longer opens the room, as after the room went to someone else.
+    flaky.secrets.set(code, 'not the secret')
+
+    flaky.cut()
+    await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce())
+  })
+
+  it('tells the host its room is lost when another connection took it back', async () => {
+    const code = drawRoomCode()
+    const secrets = storedSecrets()
+    const before = track(await device(secrets).host(code))
+    const lost = vi.fn()
+    before.onLost(lost)
+
+    track(await device(secrets).host(code, { reclaim: true }))
+    await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce())
   })
 
   it('stops reconnecting once the host closed the room', async () => {

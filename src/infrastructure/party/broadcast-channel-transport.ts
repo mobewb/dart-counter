@@ -146,6 +146,8 @@ export function createBroadcastChannelTransport({
       onConnect: connected.add,
       onMessage: received.add,
       onDisconnect: left.add,
+      // A host here never loses its room: a host opened under the same code takes its guests, not its link.
+      onLost: () => () => {},
       disconnect: drop,
       close: () => {
         if (!open) return

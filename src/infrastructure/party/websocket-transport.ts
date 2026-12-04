@@ -137,13 +137,14 @@ export function createWebSocketTransport({
     const connected = listeners<[PeerId]>()
     const received = listeners<[PeerId, unknown]>()
     const left = listeners<[PeerId]>()
+    const roomLost = listeners<[]>()
     const forget = (peer: PeerId) => guests.delete(peer) && left.emit(peer)
 
     /**
      * The host's connection dropped, as in a network blip or a phone that
      * slept: it takes its room back with the secret, retrying until it is
-     * back, the room is someone else's or the host closes it. Its guests
-     * then come back to it on their own.
+     * back, the room is someone else's (the host hears it lost) or the host
+     * closes it. Its guests then come back to it on their own.
      */
     async function reconnect() {
       for (let attempt = 0; !closed; attempt++) {
@@ -154,7 +155,7 @@ export function createWebSocketTransport({
           if (closed) return void next.close()
           return attach(next)
         } catch (error) {
-          if (isTransportError(error, 'roomTaken')) return
+          if (isTransportError(error, 'roomTaken')) return closed || roomLost.emit()
         }
       }
     }
@@ -179,8 +180,11 @@ export function createWebSocketTransport({
           connected.emit(frame.peer)
         } else if (frame?.t === 'message' && guests.has(frame.peer)) received.emit(frame.peer, JSON.parse(frame.data))
         else if (frame?.t === 'disconnect') forget(frame.peer)
-        // Replaced by another connection that took the room back, which is the host now: no reconnecting.
-        else if (frame?.t === 'closed') lose(frame.reason === 'stale')
+        else if (frame?.t === 'closed') {
+          lose(frame.reason === 'stale')
+          // Replaced by another connection that took the room back, which is the host now: no reconnecting.
+          if (frame.reason === 'replaced') roomLost.emit()
+        }
       })
       next.addEventListener('close', () => lose(true))
       const stop = keepAlive(next, keepalive, () => lose(true))
@@ -193,6 +197,7 @@ export function createWebSocketTransport({
       onConnect: connected.add,
       onMessage: received.add,
       onDisconnect: left.add,
+      onLost: roomLost.add,
       disconnect: (peer) => {
         if (!guests.has(peer)) return
         send<FromHost>(socket, { t: 'drop', peer })
