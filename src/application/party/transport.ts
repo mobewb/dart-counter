@@ -56,7 +56,8 @@ export interface PartyTransport {
   join(code: string): Promise<GuestLink>
 }
 
-export type TransportFailure = 'roomTaken' | 'roomFull' | 'unreachable'
+/** `unavailable`: this build of the app has no party network at all (no relay). */
+export type TransportFailure = 'roomTaken' | 'roomFull' | 'unreachable' | 'unavailable'
 
 export type TransportError = Error & { failure: TransportFailure }
 

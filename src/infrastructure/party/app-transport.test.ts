@@ -48,6 +48,13 @@ describe("the app's party transport", () => {
     )
   })
 
+  it('says parties are unavailable in a build that has no relay', async () => {
+    const transport = createAppTransport({ relayUrl: null, store: createLocalPartyStore(memoryStorage()), scope: {} })
+    const unavailable = (e: unknown) => isTransportError(e, 'unavailable')
+    await expect(transport.host(drawRoomCode())).rejects.toSatisfy(unavailable)
+    await expect(transport.join(drawRoomCode())).rejects.toSatisfy(unavailable)
+  })
+
   it('uses the fake transport the browser tests ask for, never the relay', async () => {
     const transport = createAppTransport({
       relayUrl: 'ws://relay.invalid',

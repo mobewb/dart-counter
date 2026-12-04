@@ -24,9 +24,16 @@ interface Props {
 type Connection =
   | { status: 'form' }
   | { status: 'connecting' }
-  /** Why it could not join: the room is full, or it could not be reached. */
-  | { status: 'failed'; full: boolean }
+  /** Why it could not join: the room is full, this build has no parties, or the room could not be reached. */
+  | { status: 'failed'; why: 'roomFull' | 'partiesUnavailable' | 'unreachable' }
   | { status: 'connected'; guest: GuestParty }
+
+const failureOf = (error: unknown) =>
+  isTransportError(error, 'roomFull')
+    ? 'roomFull'
+    : isTransportError(error, 'unavailable')
+      ? 'partiesUnavailable'
+      : 'unreachable'
 
 /**
  * A guest's phone: asks for the room code (unless the invite link gave it)
@@ -66,7 +73,7 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
       setConnection({ status: 'connected', guest: joined })
       onJoined(room)
     } catch (error) {
-      setConnection({ status: 'failed', full: isTransportError(error, 'roomFull') })
+      setConnection({ status: 'failed', why: failureOf(error) })
     }
   }
 
@@ -119,7 +126,7 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
         <NameForm name={name} remembered={remembered} onName={setName} />
         {connection.status === 'failed' && (
           <p className="hint" role="alert">
-            {t(connection.full ? 'roomFull' : 'unreachable')}
+            {t(connection.why)}
           </p>
         )}
         <button className="cta" onClick={() => join()} disabled={connection.status === 'connecting' || !name.trim()}>

@@ -83,12 +83,12 @@ The formatter covers the code and config files; Markdown, CSS and HTML are left 
 ## Deployment
 
 - **GitHub Pages** (`.github/workflows/pages.yml`): `main` is served at the site root and `develop` under `/develop/`, each with its own storage.
-- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch. It is built without a relay URL, so parties only work on the GitHub Pages deploys (see ADR-008); solo play works on both.
+- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch. It is built without a relay URL, so parties only work on the GitHub Pages deploys (see ADR-008): there, hosting or joining a party says parties are unavailable. Solo play works on both.
 - **Party relay** (`.github/workflows/relay.yml`): wrangler deploys the Worker of `relay/` on every push, `main` to the `dart-counter-relay` Worker and `develop` to `dart-counter-relay-develop` (the `develop` env of `relay/wrangler.jsonc`). The Pages builds point at the matching relay: `wss://dart-counter-relay.<subdomain>.workers.dev` and `wss://dart-counter-relay-develop.<subdomain>.workers.dev`.
 
 ### Party relay settings
 
-Set these in the GitHub repository settings (Secrets and variables → Actions). Until all three are set, the relay deploy is skipped (not failed) and the Pages builds have no relay URL (they fall back to `ws://localhost:8787`, so parties don't work on the deployed site).
+Set these in the GitHub repository settings (Secrets and variables → Actions). Until all three are set, the relay deploy is skipped (not failed) and the Pages builds have no relay URL: the deployed site then says parties are unavailable when one is hosted or joined.
 
 | Name | Kind | Value |
 | --- | --- | --- |
@@ -96,4 +96,4 @@ Set these in the GitHub repository settings (Secrets and variables → Actions).
 | `CLOUDFLARE_ACCOUNT_ID` | secret | The Cloudflare account ID (Workers & Pages overview, right-hand column) |
 | `CLOUDFLARE_WORKERS_SUBDOMAIN` | variable | The account's `workers.dev` subdomain, e.g. `mobewb` for `*.mobewb.workers.dev` |
 
-The app reads the relay URL at build time from `VITE_RELAY_URL`; a local build without it uses `ws://localhost:8787`. The relay runs on the Workers Free plan (SQLite-backed Durable Objects, WebSocket hibernation).
+The app reads the relay URL at build time from `VITE_RELAY_URL`. Without it, the dev server (`npm run dev`) uses the local relay, `ws://localhost:8787`; a production build has no relay, and its party screens say parties are unavailable rather than try a relay that isn't there. The relay runs on the Workers Free plan (SQLite-backed Durable Objects, WebSocket hibernation).

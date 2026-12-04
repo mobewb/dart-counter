@@ -20,7 +20,7 @@ import {
 } from '../../application/party/lobby'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
-import type { PartyTransport } from '../../application/party/transport'
+import { isTransportError, type PartyTransport } from '../../application/party/transport'
 import { useI18n } from '../i18n'
 import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
@@ -28,8 +28,8 @@ import { useWakeLock } from '../wake-lock'
 import { playerStatus } from './player-status'
 import { QrCode } from './QrCode'
 
-/** Why there is no lobby: its room could not be opened, or was lost for good once open. */
-type Failure = 'unopened' | 'lost'
+/** Why there is no lobby: its room could not be opened, this build has no parties, or the room was lost once open. */
+type Failure = 'roomFailed' | 'partiesUnavailable' | 'roomLost'
 type Opening = { status: 'opening' } | { status: 'failed'; why: Failure } | { status: 'open'; lobby: PartyLobby }
 
 /**
@@ -62,14 +62,21 @@ function useLobby(
         lobby = hostedLobby(link, store, { admin: firstAdmin.current, restore })
         setOpening({ status: 'open', lobby })
       })
-      .catch(() => active && setOpening({ status: 'failed', why: 'unopened' }))
+      .catch(
+        (error: unknown) =>
+          active &&
+          setOpening({
+            status: 'failed',
+            why: isTransportError(error, 'unavailable') ? 'partiesUnavailable' : 'roomFailed',
+          }),
+      )
     return () => {
       active = false
       lobby?.close()
     }
   }, [transport, store, attempt, reopened])
   const open = opening.status === 'open' ? opening.lobby : undefined
-  useEffect(() => open?.onLost(() => setOpening({ status: 'failed', why: 'lost' })), [open])
+  useEffect(() => open?.onLost(() => setOpening({ status: 'failed', why: 'roomLost' })), [open])
   return [opening, () => setAttempt((n) => n + 1)]
 }
 
@@ -131,10 +138,12 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
       )}
       {opening.status === 'failed' && (
         <section className="card" role="alert">
-          <p>{t(opening.why === 'lost' ? 'roomLost' : 'roomFailed')}</p>
-          <button className="draw-btn" onClick={retry}>
-            {t('retry')}
-          </button>
+          <p>{t(opening.why)}</p>
+          {opening.why !== 'partiesUnavailable' && (
+            <button className="draw-btn" onClick={retry}>
+              {t('retry')}
+            </button>
+          )}
         </section>
       )}
       {opening.status === 'open' && (

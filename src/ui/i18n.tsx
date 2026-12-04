@@ -193,6 +193,7 @@ const dict = {
     joining: 'Joining…',
     unreachable: "Couldn't connect to the party. Check your internet connection, or ask the admin to enter your darts.",
     roomFull: 'This party has as many phones as it takes. Ask the admin to enter your darts.',
+    partiesUnavailable: "Parties aren't available in this version of the app: it has no party server.",
     waitingForHost: 'Waiting for host…',
     offlinePlayers: 'Offline: {names}',
     badCode: 'A room code has 6 letters and digits.',
@@ -426,6 +427,8 @@ const dict = {
       "Connexion à la partie impossible. Vérifiez votre connexion internet, ou demandez à l'admin de saisir vos fléchettes.",
     roomFull:
       "Cette partie a déjà autant de téléphones qu'elle peut en accueillir. Demandez à l'admin de saisir vos fléchettes.",
+    partiesUnavailable:
+      "Les parties ne sont pas disponibles dans cette version de l'app : elle n'a pas de serveur de partie.",
     waitingForHost: "En attente de l'hôte…",
     offlinePlayers: 'Hors ligne : {names}',
     badCode: 'Un code de partie compte 6 lettres et chiffres.',
