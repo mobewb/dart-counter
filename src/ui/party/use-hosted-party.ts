@@ -37,7 +37,7 @@ export function useHostedParty(
         match.party.close()
         setMatch(null)
       }),
-    [match],
+    [match, aloneFrom],
   )
 
   return {

@@ -259,7 +259,7 @@ describe('the WebSocket party transport over the relay', () => {
     const code = drawRoomCode()
     const flaky = flakyDevice()
     const host = track(await flaky.transport.host(code))
-    const lost = vi.fn()
+    const lost = vi.fn<() => void>()
     host.onLost(lost)
     // Its secret no longer opens the room, as after the room went to someone else.
     flaky.store.saveRoomSecret(code, 'not the secret')
@@ -272,7 +272,7 @@ describe('the WebSocket party transport over the relay', () => {
     const code = drawRoomCode()
     const store = phoneStore()
     const before = track(await device(store).host(code))
-    const lost = vi.fn()
+    const lost = vi.fn<() => void>()
     before.onLost(lost)
 
     track(await device(store).host(code, { reclaim: true }))

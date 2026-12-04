@@ -107,7 +107,7 @@ describe('a hosted match over a reload', () => {
 
   it('goes on alone once its room is lost, and is not reopened after a reload', async () => {
     const { party, store, lose, reload } = await hostedMatch()
-    const lost = vi.fn()
+    const lost = vi.fn<() => void>()
     party.onLost(lost)
     lose()
     expect(lost).toHaveBeenCalledOnce()
@@ -154,7 +154,7 @@ describe('a hosted lobby over a reload', () => {
     const store = createLocalPartyStore(memoryStorage())
     const { link, lose } = losable((await openLobbyRoom(transport, store)).link)
     const lobby = hostedLobby(link, store, { admin: 'Max' })
-    const lost = vi.fn()
+    const lost = vi.fn<() => void>()
     lobby.onLost(lost)
     lose()
     expect(lost).toHaveBeenCalledOnce()
