@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "vitest"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "rules": {
+    "react/purity": "warn",
+    "react/refs": "warn",
+    "react/set-state-in-effect": "warn",
+    "react-hooks/exhaustive-deps": "warn",
+    "vitest/no-conditional-expect": "warn",
+    "vitest/require-mock-type-parameters": "warn",
+    "vitest/require-to-throw-message": "warn"
+  },
+  "ignorePatterns": ["dist", "test-results", "playwright-report"]
+}

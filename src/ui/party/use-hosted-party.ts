@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import type { CurrentMatch, MatchRepository } from '../../application/match-repository'
-import { backToLobby, endHostedParty, hostsSavedLobby, startHostedMatch, type HostedMatch } from '../../application/party/hosting'
+import {
+  backToLobby,
+  endHostedParty,
+  hostsSavedLobby,
+  startHostedMatch,
+  type HostedMatch,
+} from '../../application/party/hosting'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyStart, Reopened } from './HostLobby'
 
@@ -28,7 +34,10 @@ export function useHostedParty(repository: MatchRepository, store: PartyStore) {
     resume: setMatch,
     /** The admin starts the match `current`: the party sends it to the guests. */
     start({ link, guests, removed, bindings, admin }: PartyStart, current: CurrentMatch) {
-      setMatch({ party: startHostedMatch(link, store, { repository, current, bindings, guests, removed, admin }), admin })
+      setMatch({
+        party: startHostedMatch(link, store, { repository, current, bindings, guests, removed, admin }),
+        admin,
+      })
       setReopened(null)
       setHosting(false)
     },

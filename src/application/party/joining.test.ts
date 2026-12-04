@@ -8,7 +8,10 @@ import { hostLobby } from './lobby'
 
 function memoryStorage() {
   const data = new Map<string, string>()
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) }
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  }
 }
 
 /** Lets every message in flight arrive. */
@@ -27,8 +30,8 @@ async function annJoins() {
   return { lobby, store, guest }
 }
 
-describe('the party a guest\'s phone joined', () => {
-  it('is joined again under the same name, from that party\'s link only', async () => {
+describe("the party a guest's phone joined", () => {
+  it("is joined again under the same name, from that party's link only", async () => {
     const { store } = await annJoins()
     expect(rejoinName(store, CODE)).toBe('Ann')
     expect(rejoinName(store, 'XYZ789')).toBeUndefined()

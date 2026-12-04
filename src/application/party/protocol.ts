@@ -37,7 +37,14 @@ export interface PartySnapshot {
 
 /** Why the host turned an intent down. */
 export type RejectReason = 'notJoined' | 'nameTaken' | 'partyFull' | 'notYourTurn' | 'invalidDart' | 'cannotUndo'
-const REJECT_REASONS: readonly string[] = ['notJoined', 'nameTaken', 'partyFull', 'notYourTurn', 'invalidDart', 'cannotUndo'] satisfies RejectReason[]
+const REJECT_REASONS: readonly string[] = [
+  'notJoined',
+  'nameTaken',
+  'partyFull',
+  'notYourTurn',
+  'invalidDart',
+  'cannotUndo',
+] satisfies RejectReason[]
 
 /** Where the admin removed a guest's phone: the lobby takes its player off, the match keeps them. */
 export type RemovedFrom = 'lobby' | 'match'
@@ -64,7 +71,10 @@ export type HostMessage =
 export type Wire<M> = M & { v: number }
 
 /** A message as sent: stamped with the protocol version. */
-export const toWire = <M extends GuestMessage | HostMessage>(message: M): Wire<M> => ({ v: PROTOCOL_VERSION, ...message })
+export const toWire = <M extends GuestMessage | HostMessage>(message: M): Wire<M> => ({
+  v: PROTOCOL_VERSION,
+  ...message,
+})
 
 export type Parsed<M> = { ok: true; message: M } | { ok: false; error: 'versionMismatch' | 'malformed' }
 
@@ -124,7 +134,10 @@ function parseWire<M>(value: unknown, read: (fields: Fields) => M | undefined): 
 /** An intent from a guest, as the host receives it. */
 export function parseGuestMessage(value: unknown): Parsed<GuestMessage> {
   return parseWire<GuestMessage>(value, ({ type, name, token, dart }) => {
-    if (type === 'join') return typeof name === 'string' && name.trim() !== '' && typeof token === 'string' && token !== '' ? { type, name, token } : undefined
+    if (type === 'join')
+      return typeof name === 'string' && name.trim() !== '' && typeof token === 'string' && token !== ''
+        ? { type, name, token }
+        : undefined
     if (type === 'throw') {
       const parsed = parseDart(dart)
       return parsed && { type, dart: parsed }
@@ -146,7 +159,10 @@ export function parseHostMessage(value: unknown): Parsed<HostMessage> {
     }
     if (type === 'removed') return from === 'lobby' || from === 'match' ? { type, from } : undefined
     if (type === 'partyEnded') return { type }
-    if (type === 'rejected') return typeof reason === 'string' && REJECT_REASONS.includes(reason) ? { type, reason: reason as RejectReason } : undefined
+    if (type === 'rejected')
+      return typeof reason === 'string' && REJECT_REASONS.includes(reason)
+        ? { type, reason: reason as RejectReason }
+        : undefined
     return undefined
   })
 }

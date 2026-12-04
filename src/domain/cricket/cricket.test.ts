@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  applyDart,
-  CRICKET_TARGETS,
-  newMatch,
-  replay,
-  type CricketConfig,
-} from './cricket'
+import { applyDart, CRICKET_TARGETS, newMatch, replay, type CricketConfig } from './cricket'
 import type { Dart } from '../shared-kernel/dart'
 import { replayLog } from '../shared-kernel/events'
 
@@ -78,10 +72,16 @@ describe('scoring', () => {
 
   it('keeps scoring while at least one opponent is still open', () => {
     const three = replay(config({ playerCount: 3 }), [
-      t(20), miss, miss, // P0 closes
-      t(20), miss, miss, // P1 closes
-      miss, miss, miss,  // P2
-      t(20),             // P0 again, P2 still open
+      t(20),
+      miss,
+      miss, // P0 closes
+      t(20),
+      miss,
+      miss, // P1 closes
+      miss,
+      miss,
+      miss, // P2
+      t(20), // P0 again, P2 still open
     ])
     expect(three.players[0]!.points).toBe(60)
   })
@@ -115,13 +115,27 @@ describe('winning', () => {
 
   it('does not win while an opponent has more points', () => {
     const log: Dart[] = [
-      miss, miss, miss,
-      t(20), t(20), t(20), // P1 scores 120
-      t(20), t(19), t(18),
-      miss, miss, miss,
-      t(17), t(16), t(15),
-      miss, miss, miss,
-      d(25), s(25), miss,
+      miss,
+      miss,
+      miss,
+      t(20),
+      t(20),
+      t(20), // P1 scores 120
+      t(20),
+      t(19),
+      t(18),
+      miss,
+      miss,
+      miss,
+      t(17),
+      t(16),
+      t(15),
+      miss,
+      miss,
+      miss,
+      d(25),
+      s(25),
+      miss,
     ]
     const m = replay(config(), log)
     expect(m.status).toBe('playing')
@@ -168,8 +182,7 @@ describe('crazy rerolls', () => {
   const crazy = (over: Partial<CricketConfig> = {}) => config({ targetPolicy: { kind: 'reroll', pool }, ...over })
   /** Events of the last dart in the log. */
   const eventsOf = (cfg: CricketConfig, darts: Dart[]) => replayLog(newMatch(cfg), applyDart, darts).events
-  const rerolled = (cfg: CricketConfig, darts: Dart[]) =>
-    eventsOf(cfg, darts).some((e) => e.type === 'TargetsRerolled')
+  const rerolled = (cfg: CricketConfig, darts: Dart[]) => eventsOf(cfg, darts).some((e) => e.type === 'TargetsRerolled')
 
   it('does nothing before the round is complete', () => {
     const m = replay(crazy(), [s(20), miss, miss])

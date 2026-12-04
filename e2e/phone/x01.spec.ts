@@ -13,7 +13,9 @@ test.beforeEach(async ({ page }) => {
 test.describe('in portrait', () => {
   test.skip(({ device }) => device.orientation !== 'portrait')
 
-  test('the scoreboard, the turn and the dartboard are stacked, the board fitting the screen', async ({ page }, testInfo) => {
+  test('the scoreboard, the turn and the dartboard are stacked, the board fitting the screen', async ({
+    page,
+  }, testInfo) => {
     const screen = matchScreen(page)
 
     await expectStacked(screen.topbar, screen.scoreboard)

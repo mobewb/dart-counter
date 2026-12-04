@@ -1,4 +1,11 @@
-import { PROTOCOL_VERSION, parseGuestMessage, toWire, type GuestMessage, type HostMessage, type RejectReason } from './protocol'
+import {
+  PROTOCOL_VERSION,
+  parseGuestMessage,
+  toWire,
+  type GuestMessage,
+  type HostMessage,
+  type RejectReason,
+} from './protocol'
 import type { HostLink, PeerId, Unsubscribe } from './transport'
 
 /** The plumbing the party's services (lobby, host, guest) share. */
@@ -23,7 +30,10 @@ export const replyOver = (link: HostLink) => (peer: PeerId, message: HostMessage
  * version is told so, the others' messages go to `handle`, and the reason it
  * turns one down, if any, goes back to the phone.
  */
-export function onGuestMessages(link: HostLink, handle: (peer: PeerId, message: GuestMessage) => RejectReason | undefined): Unsubscribe {
+export function onGuestMessages(
+  link: HostLink,
+  handle: (peer: PeerId, message: GuestMessage) => RejectReason | undefined,
+): Unsubscribe {
   const reply = replyOver(link)
   return link.onMessage((peer, raw) => {
     const parsed = parseGuestMessage(raw)

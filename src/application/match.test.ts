@@ -44,7 +44,10 @@ describe('sides', () => {
   })
 
   it('groups players by team number, skipping unused numbers', () => {
-    expect(teamsFrom([2, 0, 2, 0])).toEqual([[1, 3], [0, 2]])
+    expect(teamsFrom([2, 0, 2, 0])).toEqual([
+      [1, 3],
+      [0, 2],
+    ])
   })
 
   it('names a team after its members', () => {
@@ -59,7 +62,9 @@ describe('sides', () => {
 
   it('needs 2 to 4 teams', () => {
     expect(() => startMatch({ mode: 'cricket', options: {}, names, teams: [0, 0, 0, 0] })).toThrow()
-    expect(() => startMatch({ mode: 'cricket', options: {}, names: [...names, 'Eve'], teams: [0, 1, 2, 3, 4] })).toThrow()
+    expect(() =>
+      startMatch({ mode: 'cricket', options: {}, names: [...names, 'Eve'], teams: [0, 1, 2, 3, 4] }),
+    ).toThrow()
   })
 })
 
@@ -115,13 +120,19 @@ describe('a match', () => {
     expect(match.darts).toEqual([])
     expect(match.events).toEqual([])
     expect(match.state.status).toBe('playing')
-    expect(match.results).toEqual([{ value: 0, dartsThrown: 0 }, { value: 0, dartsThrown: 0 }])
+    expect(match.results).toEqual([
+      { value: 0, dartsThrown: 0 },
+      { value: 0, dartsThrown: 0 },
+    ])
   })
 
   it('replays the log into state and the events of the last dart', () => {
     const match = throwDart(throwDart(openMatch(setup), s(20)), s(20))
     expect(match.state.players[0]!.remaining).toBe(40)
-    expect(match.events).toEqual([{ type: 'Bust', player: 0 }, { type: 'TurnEnded', player: 0 }])
+    expect(match.events).toEqual([
+      { type: 'Bust', player: 0 },
+      { type: 'TurnEnded', player: 0 },
+    ])
     expect(match).toEqual(openMatch(setup, [s(20), s(20)]))
   })
 

@@ -98,7 +98,20 @@ export function GameScreen<K extends GameModeId>({ setup, initialDarts, onProgre
 }
 
 /** The game screen of every mode; the mode's view fills in its own parts. */
-export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo: undo, canThrow = true, canUndo, exit = QUIT, status, past, unlocksOf, settings, onRematch, onExit }: MatchScreenProps<K>) {
+export function MatchScreen<K extends GameModeId>({
+  match,
+  onHit: record,
+  onUndo: undo,
+  canThrow = true,
+  canUndo,
+  exit = QUIT,
+  status,
+  past,
+  unlocksOf,
+  settings,
+  onRematch,
+  onExit,
+}: MatchScreenProps<K>) {
   const { t, lang } = useI18n()
   const { findEgg, confetti } = useCelebrate()
   const { setup } = match
@@ -110,25 +123,40 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
   useWakeLock(view.keepAwake ?? false)
   useCaller(match, settings)
   useHighlights(match)
-  const { info, board, turnExtras, afterTurn, targets, aim: route, plan = [], marked, locked = false } = view.useView({ setup, sides, state, events: match.events, dartCount })
+  const {
+    info,
+    board,
+    turnExtras,
+    afterTurn,
+    targets,
+    aim: route,
+    plan = [],
+    marked,
+    locked = false,
+  } = view.useView({ setup, sides, state, events: match.events, dartCount })
 
   const finished = state.status === 'finished'
   const winning = useMemo(() => (locked ? [] : winningDarts(match)), [match, locked])
   // What the board and pad point to: the darts that win now, else the mode's suggestion.
-  const aim = winning.length > 0 ? winning : finished || locked ? [] : route ?? []
+  const aim = winning.length > 0 ? winning : finished || locked ? [] : (route ?? [])
   const aimLabel = t(winning.length > 0 ? 'winningDart' : 'aimDart')
   const chips = (player: number) => (
     <div className="statline">
-      {view.details(match.stats[player]!, t).map((chip) => <span key={chip}>{chip}</span>)}
+      {view.details(match.stats[player]!, t).map((chip) => (
+        <span key={chip}>{chip}</span>
+      ))}
     </div>
   )
   const blocked = locked || !canThrow
   const hit = (dart: Dart) => !blocked && record(dart)
   // What each player earned for the first time, once the match is won.
   const unlocks = useMemo(
-    () => (finished && past
-      ? newlyUnlocked(past, { setup: toMatchSetup(setup), darts: [...match.darts], finishedAt: Date.now() }).map((ids, player) => (unlocksOf === undefined || player === unlocksOf ? ids : []))
-      : []),
+    () =>
+      finished && past
+        ? newlyUnlocked(past, { setup: toMatchSetup(setup), darts: [...match.darts], finishedAt: Date.now() }).map(
+            (ids, player) => (unlocksOf === undefined || player === unlocksOf ? ids : []),
+          )
+        : [],
     [finished, past, unlocksOf, setup, match.darts],
   )
   const polishTrophy = useTaps(5, () => {
@@ -143,16 +171,24 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
     <main className={`screen game${view.wideScoreboard ? ' game--wide-scoreboard' : ''}`}>
       <h1 className="sr-only">{t(view.label)}</h1>
       <header className="topbar" data-testid="topbar" inert={finished}>
-        <button className="ghost" onClick={quit} aria-label={t('quit')}>✕<span className="label"> {t('quit')}</span></button>
+        <button className="ghost" onClick={quit} aria-label={t('quit')}>
+          ✕<span className="label"> {t('quit')}</span>
+        </button>
         <div className="topbar__info">{info}</div>
-        <button className="ghost undo" onClick={undo} disabled={!canUndo || locked} aria-label={t('undo')}>↶<span className="label"> {t('undo')}</span></button>
+        <button className="ghost undo" onClick={undo} disabled={!canUndo || locked} aria-label={t('undo')}>
+          ↶<span className="label"> {t('undo')}</span>
+        </button>
       </header>
 
-      <div className="game__board" data-testid="scoreboard" inert={finished}>{board}</div>
+      <div className="game__board" data-testid="scoreboard" inert={finished}>
+        {board}
+      </div>
 
       <section className="turn" data-testid="turn" inert={finished}>
         <div className="turn__head">
-          <span className="turn__who">{names[match.thrower]} <small>{t('toThrow')}</small></span>
+          <span className="turn__who">
+            {names[match.thrower]} <small>{t('toThrow')}</small>
+          </span>
           {turnExtras}
           {round && (
             <span className={`chip${round.suddenDeath ? ' chip--sudden' : ''}`}>
@@ -167,7 +203,16 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
             const planned = d || finished ? undefined : plan[i - state.turnDarts.length]
             return (
               <div key={i} className={`slot${d ? ' is-filled' : ''}${planned ? ' is-plan' : ''}`}>
-                {d ? dartLabel(d, t('miss')) : planned ? <><span className="sr-only">{t('checkout')} </span>{dartLabel(planned)}</> : <span aria-hidden="true">·</span>}
+                {d ? (
+                  dartLabel(d, t('miss'))
+                ) : planned ? (
+                  <>
+                    <span className="sr-only">{t('checkout')} </span>
+                    {dartLabel(planned)}
+                  </>
+                ) : (
+                  <span aria-hidden="true">·</span>
+                )}
               </div>
             )
           })}
@@ -179,28 +224,54 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
       <section className="input" data-testid="input" inert={finished}>
         {/* The gold highlight in words; kept mounted so screen readers announce changes. */}
         <div className="sr-only" role="status">
-          {aim.length > 0 && `${t(winning.length > 0 ? 'toWin' : 'aimAt')} ${aim.map((d) => spokenDart(d, t)).join(', ')}`}
+          {aim.length > 0 &&
+            `${t(winning.length > 0 ? 'toWin' : 'aimAt')} ${aim.map((d) => spokenDart(d, t)).join(', ')}`}
         </div>
         <SegControl
           small
           label={t('inputMethod')}
-          options={[{ value: 'board' as const, label: t('board') }, { value: 'pad' as const, label: t('pad') }]}
+          options={[
+            { value: 'board' as const, label: t('board') },
+            { value: 'pad' as const, label: t('pad') },
+          ]}
           value={input}
           onChange={setInput}
         />
         {input === 'board' ? (
           <>
-            <Dartboard label={t('board')} onHit={hit} disabled={finished || blocked} targets={targets} marked={marked} aim={aim} />
-            <button className="miss" disabled={finished || blocked} onClick={() => hit({ segment: 0, multiplier: 1 })}>{t('miss')}</button>
+            <Dartboard
+              label={t('board')}
+              onHit={hit}
+              disabled={finished || blocked}
+              targets={targets}
+              marked={marked}
+              aim={aim}
+            />
+            <button className="miss" disabled={finished || blocked} onClick={() => hit({ segment: 0, multiplier: 1 })}>
+              {t('miss')}
+            </button>
           </>
         ) : (
-          <Keypad onHit={hit} disabled={finished || blocked} targets={targets} marked={marked} aim={aim} aimLabel={aimLabel} />
+          <Keypad
+            onHit={hit}
+            disabled={finished || blocked}
+            targets={targets}
+            marked={marked}
+            aim={aim}
+            aimLabel={aimLabel}
+          />
         )}
       </section>
 
       {finished && state.winner !== null && (
         <div className="overlay">
-          <div className="overlay__card" role="dialog" aria-modal="true" aria-labelledby="winner-title" aria-describedby="winner-text">
+          <div
+            className="overlay__card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="winner-title"
+            aria-describedby="winner-text"
+          >
             {/* Not a control: tapping it is an easter egg. */}
             <svg className="trophy" viewBox="0 0 100 100" aria-hidden="true" onClick={polishTrophy}>
               <circle cx="50" cy="50" r="42" />
@@ -213,7 +284,9 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
                 <div key={i} className={i === state.winner ? 'is-winner' : ''}>
                   <span>{sides[i]}</span>
                   <b>{view.result.format(r.value)}</b>
-                  <small>{t(view.result.label)} · {r.dartsThrown} {t('darts').toLowerCase()}</small>
+                  <small>
+                    {t(view.result.label)} · {r.dartsThrown} {t('darts').toLowerCase()}
+                  </small>
                   {!setup.teams && chips(i)}
                 </div>
               ))}
@@ -224,7 +297,9 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
                   <div key={i}>
                     <span>{names[i]}</span>
                     <b>{view.result.format(r.value)}</b>
-                    <small>{t(view.result.label)} · {r.dartsThrown} {t('darts').toLowerCase()}</small>
+                    <small>
+                      {t(view.result.label)} · {r.dartsThrown} {t('darts').toLowerCase()}
+                    </small>
                     {chips(i)}
                   </div>
                 ))}
@@ -234,19 +309,36 @@ export function MatchScreen<K extends GameModeId>({ match, onHit: record, onUndo
               <section className="unlocks" aria-labelledby="unlocks-title">
                 <h3 id="unlocks-title">{t('newAchievements')}</h3>
                 <ul>
-                  {unlocks.flatMap((ids, player) => ids.map((id) => (
-                    <li key={`${player}-${id}`}>
-                      <span className="unlocks__icon" aria-hidden="true">{achievementCopy[id].icon}</span>
-                      <span><b>{achievementCopy[id].name[lang]}</b><small>{names[player]}</small></span>
-                    </li>
-                  )))}
+                  {unlocks.flatMap((ids, player) =>
+                    ids.map((id) => (
+                      <li key={`${player}-${id}`}>
+                        <span className="unlocks__icon" aria-hidden="true">
+                          {achievementCopy[id].icon}
+                        </span>
+                        <span>
+                          <b>{achievementCopy[id].name[lang]}</b>
+                          <small>{names[player]}</small>
+                        </span>
+                      </li>
+                    )),
+                  )}
                 </ul>
               </section>
             )}
             <div className="overlay__actions">
-              {canUndo && <button className="ghost" onClick={undo}>↶ {t('undo')}</button>}
-              {onRematch && <button className="cta" autoFocus onClick={onRematch}>{t('rematch')}</button>}
-              <button className={onRematch ? 'ghost' : 'cta'} autoFocus={!onRematch} onClick={onExit}>{t(exit.done)}</button>
+              {canUndo && (
+                <button className="ghost" onClick={undo}>
+                  ↶ {t('undo')}
+                </button>
+              )}
+              {onRematch && (
+                <button className="cta" autoFocus onClick={onRematch}>
+                  {t('rematch')}
+                </button>
+              )}
+              <button className={onRematch ? 'ghost' : 'cta'} autoFocus={!onRematch} onClick={onExit}>
+                {t(exit.done)}
+              </button>
             </div>
           </div>
         </div>

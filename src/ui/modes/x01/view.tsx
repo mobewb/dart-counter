@@ -10,10 +10,7 @@ function useX01View({ setup, sides, state: match, events }: ViewProps<'x01'>) {
   const finished = match.status === 'finished'
   const current = match.players[match.currentPlayer]!
   const dartsLeft = 3 - match.turnDarts.length
-  // The highest finish: 170 on double out (T20 T20 Bull), 180 on single out (three T20).
-  const hint = !finished && current.in && current.remaining <= (config.doubleOut ? 170 : 180)
-    ? x01.checkout(current.remaining, config.doubleOut, dartsLeft)
-    : null
+  const hint = !finished && current.in ? x01.checkout(current.remaining, config.doubleOut, dartsLeft) : null
   const busted = events.some((e) => e.type === 'Bust')
 
   const showLegs = config.legsToWinSet > 1 || config.setsToWinMatch > 1
@@ -23,8 +20,16 @@ function useX01View({ setup, sides, state: match, events }: ViewProps<'x01'>) {
     info: (
       <>
         <strong>{config.startScore}</strong>
-        <span>{config.doubleIn ? 'DI · ' : ''}{config.doubleOut ? 'DO' : 'SO'}</span>
-        {showLegs && <span>· {t('firstTo')} {config.legsToWinSet}{showSets ? ` / ${config.setsToWinMatch}` : ''}</span>}
+        <span>
+          {config.doubleIn ? 'DI · ' : ''}
+          {config.doubleOut ? 'DO' : 'SO'}
+        </span>
+        {showLegs && (
+          <span>
+            · {t('firstTo')} {config.legsToWinSet}
+            {showSets ? ` / ${config.setsToWinMatch}` : ''}
+          </span>
+        )}
       </>
     ),
     board: (() => {
@@ -41,10 +46,16 @@ function useX01View({ setup, sides, state: match, events }: ViewProps<'x01'>) {
             winner={match.winner === shown}
             meta={
               <>
-                <span>{t('avg')} <b>{x01.threeDartAverage(p).toFixed(1)}</b></span>
+                <span>
+                  {t('avg')} <b>{x01.threeDartAverage(p).toFixed(1)}</b>
+                </span>
                 {showLegs && (
                   <span>
-                    {showSets && <>{t('set')} <b>{p.sets}</b> · </>}
+                    {showSets && (
+                      <>
+                        {t('set')} <b>{p.sets}</b> ·{' '}
+                      </>
+                    )}
                     {t('leg')} <b>{p.legs}</b>
                   </span>
                 )}
@@ -52,14 +63,29 @@ function useX01View({ setup, sides, state: match, events }: ViewProps<'x01'>) {
             }
           />
           <Rivals
-            rivals={match.players.flatMap((q, i) => i === shown ? [] : [{
-              name: sides[i]!,
-              value: q.remaining,
-              done: done(q),
-              starter: match.legStarter === i,
-              winner: match.winner === i,
-              meta: showLegs && <>{showSets && <>{t('set')} {q.sets} · </>}{t('leg')} {q.legs}</>,
-            }])}
+            rivals={match.players.flatMap((q, i) =>
+              i === shown
+                ? []
+                : [
+                    {
+                      name: sides[i]!,
+                      value: q.remaining,
+                      done: done(q),
+                      starter: match.legStarter === i,
+                      winner: match.winner === i,
+                      meta: showLegs && (
+                        <>
+                          {showSets && (
+                            <>
+                              {t('set')} {q.sets} ·{' '}
+                            </>
+                          )}
+                          {t('leg')} {q.legs}
+                        </>
+                      ),
+                    },
+                  ],
+            )}
           />
         </>
       )
@@ -90,7 +116,9 @@ function x01Details(stats: X01Stats, t: (key: Key) => string): string[] {
     oneEighties > 0 && `180 ×${oneEighties}`,
     tonForties > 0 && `140+ ×${tonForties}`,
     tons > 0 && `100+ ×${tons}`,
-    checkoutDarts ? `${t('checkout')} ${Math.round((checkouts / checkoutDarts) * 100)}% (${checkouts}/${checkoutDarts})` : false,
+    checkoutDarts
+      ? `${t('checkout')} ${Math.round((checkouts / checkoutDarts) * 100)}% (${checkouts}/${checkoutDarts})`
+      : false,
     bestLeg !== null && `${t('bestLeg')} ${bestLeg} ${t('darts').toLowerCase()}`,
   ].filter((chip): chip is string => Boolean(chip))
 }

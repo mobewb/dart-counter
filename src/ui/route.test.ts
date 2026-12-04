@@ -16,7 +16,9 @@ describe('the hash route', () => {
     expect(parseRoute('#/elsewhere')).toEqual({ screen: 'home' })
   })
 
-  it('builds invite links under the app\'s own path, whatever it is deployed under', () => {
-    expect(inviteLink({ origin: 'https://x.github.io', pathname: '/dart-counter/develop/' }, 'ABC234')).toBe('https://x.github.io/dart-counter/develop/#/join/ABC234')
+  it("builds invite links under the app's own path, whatever it is deployed under", () => {
+    expect(inviteLink({ origin: 'https://x.github.io', pathname: '/dart-counter/develop/' }, 'ABC234')).toBe(
+      'https://x.github.io/dart-counter/develop/#/join/ABC234',
+    )
   })
 })

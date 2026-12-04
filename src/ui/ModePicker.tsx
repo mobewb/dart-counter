@@ -26,7 +26,9 @@ function Tile({ mode }: { mode: GameModeId }) {
   const tile = TILES[mode]
   return (
     <>
-      <span className="mode__figure" aria-hidden="true">{tile.figure}</span>
+      <span className="mode__figure" aria-hidden="true">
+        {tile.figure}
+      </span>
       <span className="mode__name">{t(registry[mode].label)}</span>
       <span className="mode__tagline">{t(tile.tagline)}</span>
     </>
@@ -59,9 +61,17 @@ export function ModePicker({ value, onChange, defaultOpen = false }: Props) {
 
   if (!open) {
     return (
-      <button ref={toggle} type="button" className="mode mode--folded is-active" aria-expanded={false} onClick={() => fold(true)}>
+      <button
+        ref={toggle}
+        type="button"
+        className="mode mode--folded is-active"
+        aria-expanded={false}
+        onClick={() => fold(true)}
+      >
         <Tile mode={value} />
-        <span className="mode__change">{t('changeMode')} <span aria-hidden="true">▾</span></span>
+        <span className="mode__change">
+          {t('changeMode')} <span aria-hidden="true">▾</span>
+        </span>
       </button>
     )
   }

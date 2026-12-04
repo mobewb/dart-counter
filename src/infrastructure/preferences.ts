@@ -1,5 +1,5 @@
 import { parseSetup, type MatchSetup } from '../application/modes'
-import type { Bindings, Removed } from '../application/party/bindings'
+import { sameName, type Bindings, type Removed } from '../application/party/bindings'
 import type { HostedParty, JoinedParty } from '../application/party/party-store'
 import type { PartyPlayer } from '../application/party/protocol'
 import { STORAGE_NAME } from './storage-name'
@@ -58,6 +58,24 @@ export function saveLastSetup(setup: MatchSetup, store = defaultStore()): void {
   write(store, LAST_SETUP, JSON.stringify(setup))
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The stored JSON value under `key`; null when absent or unreadable. */
+function readJson(store: KeyValueStore | undefined, key: string): unknown {
+  try {
+    return JSON.parse(read(store, key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** The strings of the stored array under `key`; empty when absent or unreadable. */
+function readStrings(store: KeyValueStore | undefined, key: string): string[] {
+  const saved = readJson(store, key)
+  return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === 'string') : []
+}
+
 /** Sound and touch feedback during a match. */
 export interface Settings {
   /** Spoken calls: visit scores, busts, what a player requires. */
@@ -70,15 +88,10 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = { caller: false, haptics: true }
 
 export function loadSettings(store = defaultStore()): Settings {
-  try {
-    const saved = JSON.parse(read(store, SETTINGS) ?? '{}')
-    return {
-      caller: typeof saved.caller === 'boolean' ? saved.caller : DEFAULT_SETTINGS.caller,
-      haptics: typeof saved.haptics === 'boolean' ? saved.haptics : DEFAULT_SETTINGS.haptics,
-    }
-  } catch {
-    return DEFAULT_SETTINGS
-  }
+  const saved = readJson(store, SETTINGS)
+  const flag = (key: keyof Settings) =>
+    isRecord(saved) && typeof saved[key] === 'boolean' ? saved[key] : DEFAULT_SETTINGS[key]
+  return { caller: flag('caller'), haptics: flag('haptics') }
 }
 
 export function saveSettings(settings: Settings, store = defaultStore()): void {
@@ -89,12 +102,7 @@ const EGGS = `${STORAGE_NAME}:eggs`
 
 /** The easter eggs found on this device, by id. */
 export function loadEggs(store = defaultStore()): string[] {
-  try {
-    const saved: unknown = JSON.parse(read(store, EGGS) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((egg): egg is string => typeof egg === 'string') : []
-  } catch {
-    return []
-  }
+  return readStrings(store, EGGS)
 }
 
 export function saveEggs(eggs: readonly string[], store = defaultStore()): void {
@@ -116,38 +124,29 @@ export function partyToken(store = defaultStore()): string {
 
 /** The names this device joined or hosted parties under, the latest first. */
 export function loadPartyNames(store = defaultStore()): string[] {
-  try {
-    const saved: unknown = JSON.parse(read(store, PARTY_NAMES) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((name): name is string => typeof name === 'string') : []
-  } catch {
-    return []
-  }
+  return readStrings(store, PARTY_NAMES)
 }
 
 export function rememberPartyName(name: string, store = defaultStore()): void {
   const trimmed = name.trim()
   if (!trimmed) return
-  const others = loadPartyNames(store).filter((known) => known.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())
+  const others = loadPartyNames(store).filter((known) => !sameName(known, trimmed))
   write(store, PARTY_NAMES, JSON.stringify([trimmed, ...others].slice(0, MAX_PARTY_NAMES)))
 }
 
 const HOSTED_PARTY = `${STORAGE_NAME}:hosted-party`
 const JOINED_PARTY = `${STORAGE_NAME}:joined-party`
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const isBindings = (value: unknown): value is Bindings => isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
+const isBindings = (value: unknown): value is Bindings =>
+  isRecord(value) && Object.values(value).every((player) => Number.isInteger(player))
 const isPartyPlayer = (value: unknown): value is PartyPlayer =>
-  isRecord(value) && typeof value.name === 'string' && (value.device === 'host' || value.device === 'guest' || value.device === null) && typeof value.online === 'boolean'
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  (value.device === 'host' || value.device === 'guest' || value.device === null) &&
+  typeof value.online === 'boolean'
 
-const isRemoved = (value: unknown): value is Removed => isRecord(value) && Object.values(value).every((from) => from === 'lobby' || from === 'match')
-
-function readJson(store: KeyValueStore | undefined, key: string): unknown {
-  try {
-    return JSON.parse(read(store, key) ?? 'null')
-  } catch {
-    return null
-  }
-}
+const isRemoved = (value: unknown): value is Removed =>
+  isRecord(value) && Object.values(value).every((from) => from === 'lobby' || from === 'match')
 
 /** The party this phone hosts, kept over a reload; undefined if none, or unreadable. */
 export function loadHostedParty(store = defaultStore()): HostedParty | undefined {
@@ -155,8 +154,17 @@ export function loadHostedParty(store = defaultStore()): HostedParty | undefined
   if (!isRecord(saved) || typeof saved.code !== 'string' || !isBindings(saved.bindings)) return undefined
   const { code, bindings } = saved
   const removed = isRemoved(saved.removed) ? saved.removed : {}
-  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isPartyPlayer)) return { code, phase: 'lobby', players: saved.players, bindings, removed }
-  if (saved.phase === 'match' && typeof saved.matchId === 'string') return { code, phase: 'match', matchId: saved.matchId, bindings, removed, admin: typeof saved.admin === 'string' ? saved.admin : null }
+  if (saved.phase === 'lobby' && Array.isArray(saved.players) && saved.players.every(isPartyPlayer))
+    return { code, phase: 'lobby', players: saved.players, bindings, removed }
+  if (saved.phase === 'match' && typeof saved.matchId === 'string')
+    return {
+      code,
+      phase: 'match',
+      matchId: saved.matchId,
+      bindings,
+      removed,
+      admin: typeof saved.admin === 'string' ? saved.admin : null,
+    }
   return undefined
 }
 
@@ -170,7 +178,9 @@ export function clearHostedParty(store = defaultStore()): void {
 
 export function loadJoinedParty(store = defaultStore()): JoinedParty | undefined {
   const saved = readJson(store, JOINED_PARTY)
-  return isRecord(saved) && typeof saved.code === 'string' && typeof saved.name === 'string' ? { code: saved.code, name: saved.name } : undefined
+  return isRecord(saved) && typeof saved.code === 'string' && typeof saved.name === 'string'
+    ? { code: saved.code, name: saved.name }
+    : undefined
 }
 
 export function saveJoinedParty(party: JoinedParty, store = defaultStore()): void {

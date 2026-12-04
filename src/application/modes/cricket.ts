@@ -1,4 +1,4 @@
-import { cricket } from '../../domain'
+import { cricket, perThree } from '../../domain'
 import type { ModeModule, Random, Setup, StateOf, Step } from './types'
 
 export interface CricketStats {
@@ -17,8 +17,6 @@ export interface CricketRecord {
   marks: number
   marksPerRound: number
 }
-
-const perThree = (total: number, darts: number) => (darts === 0 ? 0 : (total / darts) * 3)
 
 /**
  * Crazy Cricket deals six random numbers (high to low) plus the bull, and

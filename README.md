@@ -31,6 +31,8 @@ Then open the URL that Vite prints.
 | `npm run build` | Type-check and build for production (into `dist/`) |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Type-check only |
+| `npm run lint` | Lint with [oxlint](https://oxc.rs/docs/guide/usage/linter) |
+| `npm run format` | Format with [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`npm run format:check` only checks) |
 | `npm test` | Run the unit tests (Vitest) |
 | `npm run test:e2e` | Run the browser tests (Playwright) against the production preview build; first install the browser with `npx playwright install chromium` |
 
@@ -72,7 +74,9 @@ mise install
 prek install
 ```
 
-The hooks run basic file checks, the type-check, the tests and the commit message check. CI runs the same hooks on every push and pull request.
+The hooks run basic file checks, the formatting check (oxfmt), the lint (oxlint), the type-check, the tests and the commit message check.
+
+The formatter covers the code and config files; Markdown, CSS and HTML are left as written. The lint denies every rule of oxlint's `correctness` category; the few rules in `.oxlintrc.json` set to `warn` still have findings in the code and are reported without failing the check until they are fixed. CI runs the same hooks on every push and pull request.
 
 ## Deployment
 

@@ -38,7 +38,11 @@ async function party(setup: MatchSetup = clock) {
   const transport = createMemoryTransport()
   const repository = memoryRepository()
   const bindings = Object.fromEntries(setup.names.map((name, player) => [`token-${name}`, player]))
-  const host = hostPartyMatch(await transport.host(CODE), { repository, current: newCurrentMatch(setup, 0, 'm1'), bindings })
+  const host = hostPartyMatch(await transport.host(CODE), {
+    repository,
+    current: newCurrentMatch(setup, 0, 'm1'),
+    bindings,
+  })
   const join = async (name: string, token = `token-${name}`, history = memoryRepository()) => {
     const guest = guestParty(await transport.join(CODE), { name, token, repository: history, now: () => 7 })
     await settle()
@@ -55,7 +59,10 @@ describe('joining a party', () => {
       status: 'joined',
       you: 0,
       matchId: 'm1',
-      players: [{ name: 'Ann', device: 'guest', online: true }, { name: 'Bob', device: 'guest', online: false }],
+      players: [
+        { name: 'Ann', device: 'guest', online: true },
+        { name: 'Bob', device: 'guest', online: false },
+      ],
       rejection: null,
     })
     expect(ann.getState().match?.darts).toEqual([])
@@ -95,14 +102,19 @@ describe('joining a party', () => {
 })
 
 describe('starting the match from the lobby', () => {
-  it('hands the lobby\'s guests over to the match: they follow it without joining again', async () => {
+  it("hands the lobby's guests over to the match: they follow it without joining again", async () => {
     const transport = createMemoryTransport()
     const lobby = hostLobby(await transport.host(CODE), { admin: 'Max' })
     const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
     await settle()
     const { link, guests } = lobby.release()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
-    const host = hostPartyMatch(link, { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: lobby.getState().bindings, guests })
+    const host = hostPartyMatch(link, {
+      repository: memoryRepository(),
+      current: newCurrentMatch(setup, 0, 'm1'),
+      bindings: lobby.getState().bindings,
+      guests,
+    })
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'joined', matchId: 'm1', you: 1 })
     expect(host.getState().players[1]).toEqual({ name: 'Ann', device: 'guest', online: true })
@@ -160,7 +172,7 @@ describe('darts sent by guests', () => {
 })
 
 describe('undo sent by guests', () => {
-  it('takes back a guest\'s own dart in their current turn', async () => {
+  it("takes back a guest's own dart in their current turn", async () => {
     const { host, join } = await party()
     const ann = await join('Ann')
     ann.throwDart(s(1))
@@ -201,13 +213,22 @@ describe('the admin on the host', () => {
 })
 
 describe('the players a party shows', () => {
-  it('tells the admin\'s own player, a guest\'s and a player with no phone apart', async () => {
+  it("tells the admin's own player, a guest's and a player with no phone apart", async () => {
     const transport = createMemoryTransport()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann', 'Cid'], options: {} })
-    const host = hostPartyMatch(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1'), bindings: { 'token-Ann': 1 }, admin: 'max' })
+    const host = hostPartyMatch(await transport.host(CODE), {
+      repository: memoryRepository(),
+      current: newCurrentMatch(setup, 0, 'm1'),
+      bindings: { 'token-Ann': 1 },
+      admin: 'max',
+    })
     const ann = guestParty(await transport.join(CODE), { name: 'Ann', token: 'token-Ann' })
     await settle()
-    const players = [{ name: 'Max', device: 'host', online: true }, { name: 'Ann', device: 'guest', online: true }, { name: 'Cid', device: null, online: false }]
+    const players = [
+      { name: 'Max', device: 'host', online: true },
+      { name: 'Ann', device: 'guest', online: true },
+      { name: 'Cid', device: null, online: false },
+    ]
     expect(host.getState().players).toEqual(players)
     expect(ann.getState().players).toEqual(players)
   })
@@ -257,7 +278,11 @@ describe('removing a player mid-match', () => {
     await join('Ann')
     host.removePlayer(0)
     const { match, bindings, removed } = host.getState()
-    const lobby = hostLobby(host.toLobby().link, { admin: null, roster: { names: match.setup.names, bindings }, removed })
+    const lobby = hostLobby(host.toLobby().link, {
+      admin: null,
+      roster: { names: match.setup.names, bindings },
+      removed,
+    })
     const back = await join('Ann')
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'match' })
     expect(lobby.getState().players[0]).toEqual({ name: 'Ann', device: null, online: false })
@@ -291,7 +316,11 @@ describe('a rematch through the lobby', () => {
     await settle()
 
     const { link, guests } = host.toLobby()
-    const lobby = hostLobby(link, { admin: null, roster: { names: host.getState().match.setup.names, bindings: host.getState().bindings }, guests })
+    const lobby = hostLobby(link, {
+      admin: null,
+      roster: { names: host.getState().match.setup.names, bindings: host.getState().bindings },
+      guests,
+    })
     await settle()
     expect(ann.getState()).toMatchObject({ status: 'joined', match: null, you: 0 })
     expect(zoe.getState()).toMatchObject({ status: 'joined', match: null, you: 2 })
@@ -313,7 +342,10 @@ describe('a rematch through the lobby', () => {
   it('seats the admin again when they played', async () => {
     const transport = createMemoryTransport()
     const setup = startMatch({ mode: 'clock', names: ['Max', 'Ann'], options: {} })
-    const host = hostPartyMatch(await transport.host(CODE), { repository: memoryRepository(), current: newCurrentMatch(setup, 0, 'm1') })
+    const host = hostPartyMatch(await transport.host(CODE), {
+      repository: memoryRepository(),
+      current: newCurrentMatch(setup, 0, 'm1'),
+    })
     const lobby = hostLobby(host.toLobby().link, { admin: 'Max', roster: { names: setup.names, bindings: {} } })
     expect(lobby.getState().players).toEqual([
       { name: 'Max', device: 'host', online: true },
@@ -322,14 +354,14 @@ describe('a rematch through the lobby', () => {
   })
 })
 
-describe('a guest\'s history', () => {
+describe("a guest's history", () => {
   const solo = startMatch({ mode: 'clock', names: ['Ann'], options: {} })
   const finish = (host: { throwDart(dart: Dart): void }) => {
     for (let segment = 1; segment <= 20; segment++) host.throwDart(s(segment))
     host.throwDart({ segment: 25, multiplier: 1 })
   }
 
-  it('gets the finished match, under the host\'s match id, with its winner and results', async () => {
+  it("gets the finished match, under the host's match id, with its winner and results", async () => {
     const { host, join } = await party(solo)
     const history = memoryRepository()
     await join('Ann', 'token-Ann', history)
@@ -365,7 +397,7 @@ describe('a guest\'s history', () => {
     expect(await history.listFinished()).toEqual([])
   })
 
-  it('leaves a spectator\'s history unchanged', async () => {
+  it("leaves a spectator's history unchanged", async () => {
     const { host, join } = await party(solo)
     const history = memoryRepository()
     await join('Zoe', 'token-Zoe', history)
@@ -390,7 +422,9 @@ describe('protocol versions', () => {
   it('tells a guest whose host is on another version that the app is outdated', async () => {
     const transport = createMemoryTransport()
     const host = await transport.host(CODE)
-    host.onMessage((peer) => host.send(peer, { v: PROTOCOL_VERSION + 1, type: 'versionMismatch', version: PROTOCOL_VERSION + 1 }))
+    host.onMessage((peer) =>
+      host.send(peer, { v: PROTOCOL_VERSION + 1, type: 'versionMismatch', version: PROTOCOL_VERSION + 1 }),
+    )
     const guest = guestParty(await transport.join(CODE), { name: 'Ann', token: 't' })
     await settle()
     expect(guest.getState().status).toBe('outdated')
@@ -434,7 +468,12 @@ describe('leaving', () => {
 })
 
 const requests: { [K in GameModeId]: MatchRequest & { mode: K } } = {
-  x01: { mode: 'x01', names: ['Ann', 'Bob', 'Cid'], teams: [1, 2, 1], options: { startScore: 101, doubleIn: false, doubleOut: true, legsToWinSet: 2, setsToWinMatch: 1 } },
+  x01: {
+    mode: 'x01',
+    names: ['Ann', 'Bob', 'Cid'],
+    teams: [1, 2, 1],
+    options: { startScore: 101, doubleIn: false, doubleOut: true, legsToWinSet: 2, setsToWinMatch: 1 },
+  },
   cricket: { mode: 'cricket', names: ['Ann', 'Bob', 'Cid'], teams: [1, 2, 1], options: {} },
   crazy: { mode: 'crazy', names: ['Ann', 'Bob', 'Cid'], teams: [1, 2, 1], options: {} },
   clock: { mode: 'clock', names: ['Ann', 'Bob', 'Cid'], teams: [1, 2, 1], options: {} },
@@ -443,8 +482,9 @@ const requests: { [K in GameModeId]: MatchRequest & { mode: K } } = {
 }
 
 /** A spread of darts that moves every mode along: scores, marks, busts, kills. */
-const darts: Dart[] = [20, 19, 25, 1, 2, 3, 18, 17, 0, 20, 5, 15, 16, 25, 4, 6, 1, 20, 14, 13, 12, 11, 10, 9].map((segment, i) =>
-  ({ segment, multiplier: segment === 0 ? 1 : segment === 25 ? 2 : ((i % 3) + 1) as 1 | 2 | 3 }))
+const darts: Dart[] = [20, 19, 25, 1, 2, 3, 18, 17, 0, 20, 5, 15, 16, 25, 4, 6, 1, 20, 14, 13, 12, 11, 10, 9].map(
+  (segment, i) => ({ segment, multiplier: segment === 0 ? 1 : segment === 25 ? 2 : (((i % 3) + 1) as 1 | 2 | 3) }),
+)
 
 describe.each(gameModes)('a guest replaying a %s snapshot', (mode) => {
   it('shows the same match as the host', async () => {

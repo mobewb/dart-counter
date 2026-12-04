@@ -25,14 +25,22 @@ export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<Drawn & { text: string }>()
   useEffect(() => {
     let active = true
-    draw(text).then((result) => active && setDrawn({ ...result, text })).catch(() => {})
+    draw(text)
+      .then((result) => active && setDrawn({ ...result, text }))
+      .catch(() => {})
     return () => void (active = false)
   }, [text])
   if (!drawn || drawn.text !== text) return <div className="qr" aria-busy="true" />
   const margin = 2
   const box = drawn.size + margin * 2
   return (
-    <svg className="qr" role="img" aria-label={label} viewBox={`${-margin} ${-margin} ${box} ${box}`} shapeRendering="crispEdges">
+    <svg
+      className="qr"
+      role="img"
+      aria-label={label}
+      viewBox={`${-margin} ${-margin} ${box} ${box}`}
+      shapeRendering="crispEdges"
+    >
       <rect x={-margin} y={-margin} width={box} height={box} fill="#fff" />
       <path d={drawn.path} fill="#000" />
     </svg>

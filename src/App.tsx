@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Played } from './application/achievements'
-import { loadHistory } from './application/history'
 import type { Match } from './application/match'
 import { leaveMatch, newCurrentMatch, resumeMatch, saveProgress } from './application/match-persistence'
 import type { CurrentMatch, MatchRepository } from './application/match-repository'
@@ -13,6 +11,7 @@ import { requestPersistentStorage } from './infrastructure/persistent-storage'
 import { loadLastSetup, loadSettings, saveLastSetup, saveSettings, type Settings } from './infrastructure/preferences'
 import { CelebrateProvider } from './ui/celebrate'
 import { GameScreen } from './ui/GameScreen'
+import { usePast } from './ui/use-past'
 import { History } from './ui/History'
 import { I18nProvider } from './ui/i18n'
 import { HostLobby, type PartyStart } from './ui/party/HostLobby'
@@ -80,17 +79,7 @@ export function App({ repository, transport, partyStore }: Props) {
   }, [repository, transport, partyStore, resume])
 
   // The history before the match being played, to tell what it unlocks.
-  const [past, setPast] = useState<Played[]>()
-  const currentId = current?.id
-  useEffect(() => {
-    if (!currentId) return
-    let active = true
-    setPast(undefined)
-    loadHistory(repository)
-      .then((history) => active && setPast(history.filter((m) => m.id !== currentId)))
-      .catch(() => active && setPast([]))
-    return () => void (active = false)
-  }, [repository, currentId])
+  const past = usePast(repository, current?.id ?? null, current !== null)
 
   const start = (setup: MatchSetup) => {
     const match = newCurrentMatch(setup)
@@ -131,11 +120,33 @@ export function App({ repository, transport, partyStore }: Props) {
     <I18nProvider>
       <CelebrateProvider>
         {route.screen === 'join' ? (
-          <JoinParty key={joinKey} transport={transport} repository={repository} store={partyStore} code={route.code} onJoined={joined} onLeave={leaveJoin} />
+          <JoinParty
+            key={joinKey}
+            transport={transport}
+            repository={repository}
+            store={partyStore}
+            code={route.code}
+            onJoined={joined}
+            onLeave={leaveJoin}
+          />
         ) : hosted.match && current ? (
-          <HostMatchScreen key={current.id} party={hosted.match.party} past={past} settings={settings} onLobby={partyToLobby} onExit={endParty} />
+          <HostMatchScreen
+            key={current.id}
+            party={hosted.match.party}
+            past={past}
+            settings={settings}
+            onLobby={partyToLobby}
+            onExit={endParty}
+          />
         ) : hosted.hosting ? (
-          <HostLobby transport={transport} store={partyStore} initial={last} reopened={hosted.reopened ?? undefined} onStart={startParty} onLeave={hosted.leaveLobby} />
+          <HostLobby
+            transport={transport}
+            store={partyStore}
+            initial={last}
+            reopened={hosted.reopened ?? undefined}
+            onStart={startParty}
+            onLeave={hosted.leaveLobby}
+          />
         ) : resuming ? null : showHistory && !current ? (
           <History repository={repository} onBack={() => setShowHistory(false)} />
         ) : !current ? (

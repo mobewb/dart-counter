@@ -19,12 +19,18 @@ async function guestHistory(phone: Page) {
   return historyMatches(phone)
 }
 
-test.describe('a party match in the guests\' history', () => {
-  test('a guest keeps the finished match and sees what they unlocked; a spectator keeps nothing', async ({ page, network }) => {
+test.describe("a party match in the guests' history", () => {
+  test('a guest keeps the finished match and sees what they unlocked; a spectator keeps nothing', async ({
+    page,
+    network,
+  }) => {
     test.slow() // A whole Around the Clock match is played through the UI.
     const code = await hostParty(page, 'Max')
     await page.getByRole('button', { name: /Change/ }).click()
-    await page.getByRole('radiogroup', { name: 'Game' }).getByRole('radio', { name: /^Clock\b/ }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Game' })
+      .getByRole('radio', { name: /^Clock\b/ })
+      .click()
     const ann = await network.phone()
     await joinParty(ann, code, 'Ann')
     await expect(hostLobby(page).players).toHaveText([/Max/, /Ann/])
@@ -40,7 +46,9 @@ test.describe('a party match in the guests\' history', () => {
       for (let i = 0; i < 3; i++) await matchScreen(page).miss.click()
       await expect(partyMatch(ann).yourTurn).toBeVisible()
       for (const target of targets.slice(visit * 3, visit * 3 + 3)) {
-        await matchScreen(ann).keypad.getByRole('button', { name: target, exact: typeof target === 'string' }).click()
+        await matchScreen(ann)
+          .keypad.getByRole('button', { name: target, exact: typeof target === 'string' })
+          .click()
       }
     }
 

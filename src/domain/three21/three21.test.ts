@@ -37,7 +37,10 @@ describe('321', () => {
     const move = replayLog(newMatch(config()), applyDart, [...to300, t(20)])
     expect(move.state.players[0]!.score).toBe(282)
     expect(move.state.status).toBe('playing')
-    expect(move.events).toEqual([{ type: 'Bounced', player: 0 }, { type: 'TurnEnded', player: 0 }])
+    expect(move.events).toEqual([
+      { type: 'Bounced', player: 0 },
+      { type: 'TurnEnded', player: 0 },
+    ])
   })
 
   it('keeps counting within the turn after a bounce', () => {
@@ -49,7 +52,10 @@ describe('321', () => {
   it('sends an opponent back to 0 when landing on their score', () => {
     const move = replayLog(newMatch(config()), applyDart, [t(20), miss, miss, s(20), s(20), s(20)])
     expect(move.state.players.map((p) => p.score)).toEqual([0, 60])
-    expect(move.events).toEqual([{ type: 'KnockedBack', by: 1, players: [0] }, { type: 'TurnEnded', player: 1 }])
+    expect(move.events).toEqual([
+      { type: 'KnockedBack', by: 1, players: [0] },
+      { type: 'TurnEnded', player: 1 },
+    ])
   })
 
   it('knocks back every opponent on that score', () => {

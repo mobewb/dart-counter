@@ -31,7 +31,16 @@ export function Orbit({ name, value, done, meta, extra, starter = false, winner 
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle className="orbit__track" cx="100" cy="100" r="90" />
           {/* Left out at zero: a round cap alone would draw a dot. */}
-          {percent(done) > 0 && <circle className="orbit__fill" cx="100" cy="100" r="90" pathLength={100} strokeDasharray={`${percent(done)} 100`} />}
+          {percent(done) > 0 && (
+            <circle
+              className="orbit__fill"
+              cx="100"
+              cy="100"
+              r="90"
+              pathLength={100}
+              strokeDasharray={`${percent(done)} 100`}
+            />
+          )}
         </svg>
         <div className="orbit__center">
           <span className="orbit__name">
@@ -40,13 +49,17 @@ export function Orbit({ name, value, done, meta, extra, starter = false, winner 
             {starter && <span className="sr-only">, {t('legStarter')}</span>}
           </span>
           {/* Keyed on the value so each change pops in. */}
-          <span key={String(value)} className="orbit__score">{value}</span>
+          <span key={String(value)} className="orbit__score">
+            {value}
+          </span>
           {meta && <span className="orbit__meta">{meta}</span>}
           {extra}
         </div>
       </div>
       {/* Says who is up and their figure after every dart and turn change. */}
-      <span className="sr-only" role="status">{typeof value === 'string' || typeof value === 'number' ? `${name}, ${value}` : name}</span>
+      <span className="sr-only" role="status">
+        {typeof value === 'string' || typeof value === 'number' ? `${name}, ${value}` : name}
+      </span>
     </section>
   )
 }

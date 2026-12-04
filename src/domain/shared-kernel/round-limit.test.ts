@@ -11,8 +11,13 @@ const t = (n: number): Dart => ({ segment: n, multiplier: 3 })
 const miss: Dart = { segment: 0, multiplier: 1 }
 const misses = (n: number) => Array.from({ length: n }, () => miss)
 
-const clockConfig = (maxRounds?: number): clock.ClockConfig => ({ playerCount: 2, sequence: clock.CLOCK_SEQUENCE, maxRounds })
-const playClock = (darts: Dart[], maxRounds?: number) => replayLog(clock.mode.newMatch(clockConfig(maxRounds)), clock.mode.applyDart, darts)
+const clockConfig = (maxRounds?: number): clock.ClockConfig => ({
+  playerCount: 2,
+  sequence: clock.CLOCK_SEQUENCE,
+  maxRounds,
+})
+const playClock = (darts: Dart[], maxRounds?: number) =>
+  replayLog(clock.mode.newMatch(clockConfig(maxRounds)), clock.mode.applyDart, darts)
 
 describe('round limit', () => {
   it('has no limit when maxRounds is 0 or missing', () => {
@@ -54,14 +59,25 @@ describe('round limit', () => {
   })
 
   it('gives the X01 leg, not the match, to the lowest score, and counts again', () => {
-    const config: x01.X01Config = { startScore: 501, doubleIn: false, doubleOut: true, playerCount: 2, legsToWinSet: 2, setsToWinMatch: 1, maxRounds: 1 }
+    const config: x01.X01Config = {
+      startScore: 501,
+      doubleIn: false,
+      doubleOut: true,
+      playerCount: 2,
+      legsToWinSet: 2,
+      setsToWinMatch: 1,
+      maxRounds: 1,
+    }
     const move = replayLog(x01.mode.newMatch(config), x01.mode.applyDart, [t(20), t(20), t(20), s(1), s(1), s(1)])
     expect(move.events).toEqual([
       { type: 'TurnEnded', player: 1 },
       { type: 'RoundLimitReached', player: 0 },
       { type: 'LegWon', player: 0 },
     ])
-    expect(move.state.players.map((p) => [p.legs, p.remaining])).toEqual([[1, 501], [0, 501]])
+    expect(move.state.players.map((p) => [p.legs, p.remaining])).toEqual([
+      [1, 501],
+      [0, 501],
+    ])
     expect(move.state.currentPlayer).toBe(1)
     expect(move.state.rounds.turns).toEqual([0, 0])
   })

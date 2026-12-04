@@ -11,7 +11,12 @@ export function newCurrentMatch(setup: MatchSetup, now = Date.now(), id: string 
  * history in sync: a finished match is in the history; undoing its last dart
  * takes it out again.
  */
-export async function saveProgress(repository: MatchRepository, current: CurrentMatch, match: Match, now = Date.now()): Promise<void> {
+export async function saveProgress(
+  repository: MatchRepository,
+  current: CurrentMatch,
+  match: Match,
+  now = Date.now(),
+): Promise<void> {
   const saved = { ...current, darts: [...match.darts], updatedAt: now }
   await repository.saveCurrent(saved)
   const { winner } = match.state

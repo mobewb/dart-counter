@@ -1,7 +1,18 @@
 import type { Page } from '@playwright/test'
 import { isPhonePortrait } from '../support/devices'
 import { matchScreen, useKeypad } from '../support/match'
-import { adminPanel, enter, hostLobby, hostParty, joinParty, key, partyMatch, playParty, startPartyMatch, test } from '../support/party'
+import {
+  adminPanel,
+  enter,
+  hostLobby,
+  hostParty,
+  joinParty,
+  key,
+  partyMatch,
+  playParty,
+  startPartyMatch,
+  test,
+} from '../support/party'
 import { expect } from '../support/test'
 
 // Party mode is device-independent logic over several phones: the phone in portrait covers it.
@@ -9,19 +20,26 @@ test.skip(({ device }) => !isPhonePortrait(device), 'party: phone in portrait on
 
 /** Max hosts an X01 501 match against Ann, who joins from her own phone. */
 async function maxAgainstAnn(page: Page, network: { phone(): Promise<Page> }) {
-  const { code, phones: [ann] } = await playParty(page, network, ['Ann'])
+  const {
+    code,
+    phones: [ann],
+  } = await playParty(page, network, ['Ann'])
   return { code, ann: ann! }
 }
 
 /** How many darts the host's phone has saved of the match in progress. */
-const savedDarts = (page: Page) => page.evaluate(() => new Promise<number>((resolve, reject) => {
-  const opening = indexedDB.open('dart-counter')
-  opening.onerror = () => reject(opening.error)
-  opening.onsuccess = () => {
-    const read = opening.result.transaction('current').objectStore('current').get('current')
-    read.onsuccess = () => resolve(read.result?.darts.length ?? 0)
-  }
-}))
+const savedDarts = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const opening = indexedDB.open('dart-counter')
+        opening.onerror = () => reject(opening.error)
+        opening.onsuccess = () => {
+          const read = opening.result.transaction('current').objectStore('current').get('current')
+          read.onsuccess = () => resolve(read.result?.darts.length ?? 0)
+        }
+      }),
+  )
 
 test.describe('reconnecting to a party', () => {
   test('a guest who reloads mid-match is back as the same player, with the same score', async ({ page, network }) => {
@@ -69,7 +87,10 @@ test.describe('reconnecting to a party', () => {
     await expect(partyMatch(page).offline).toBeHidden()
   })
 
-  test('while the host is away, guests wait and cannot enter darts; play resumes when it comes back', async ({ page, network }) => {
+  test('while the host is away, guests wait and cannot enter darts; play resumes when it comes back', async ({
+    page,
+    network,
+  }) => {
     const { ann } = await maxAgainstAnn(page, network)
     await enter(page, 20, 20, 20)
     await expect(partyMatch(ann).yourTurn).toBeVisible()
@@ -103,7 +124,7 @@ test.describe('reconnecting to a party', () => {
     await expect(adminPanel(page).player('Ann')).toContainText('No phone')
   })
 
-  test('the host\'s lobby comes back after a reload, with its code and players', async ({ page, network }) => {
+  test("the host's lobby comes back after a reload, with its code and players", async ({ page, network }) => {
     const code = await hostParty(page, 'Max')
     const ann = await network.phone()
     await joinParty(ann, code, 'Ann')
@@ -118,7 +139,10 @@ test.describe('reconnecting to a party', () => {
     await expect(matchScreen(ann).board).toBeVisible()
   })
 
-  test('after a reload, the host is still the admin, and the lobby the match went back to comes back too', async ({ page, network }) => {
+  test('after a reload, the host is still the admin, and the lobby the match went back to comes back too', async ({
+    page,
+    network,
+  }) => {
     const { code, ann } = await maxAgainstAnn(page, network)
     await page.reload()
     await expect(matchScreen(page).board).toBeVisible()
@@ -138,7 +162,9 @@ test.describe('reconnecting to a party', () => {
   test('a guest with no host to reach is told why, after a while', async ({ network }) => {
     const lost = await network.phone()
     await joinParty(lost, 'ZZZZZZ', 'Ann')
-    await expect(lost.getByRole('alert')).toHaveText('Couldn\'t reach the host. Join the same Wi-Fi as the host, or ask them to enter your darts.')
+    await expect(lost.getByRole('alert')).toHaveText(
+      "Couldn't reach the host. Join the same Wi-Fi as the host, or ask them to enter your darts.",
+    )
   })
 
   test('the host keeps its screen awake during the party, again after coming back to the app', async ({ page }) => {
@@ -149,14 +175,22 @@ test.describe('reconnecting to a party', () => {
         configurable: true,
         value: {
           request: async () => {
-            const lock = { released: false, release: async () => void (lock.released = true), addEventListener() {}, removeEventListener() {} }
+            const lock = {
+              released: false,
+              release: async () => void (lock.released = true),
+              addEventListener() {},
+              removeEventListener() {},
+            }
             w.locks.push(lock)
             return lock
           },
         },
       })
     })
-    const held = () => page.evaluate(() => (window as unknown as { locks: { released: boolean }[] }).locks.filter((l) => !l.released).length)
+    const held = () =>
+      page.evaluate(
+        () => (window as unknown as { locks: { released: boolean }[] }).locks.filter((l) => !l.released).length,
+      )
     const requested = () => page.evaluate(() => (window as unknown as { locks: unknown[] }).locks.length)
     await hostParty(page, 'Max')
     await expect.poll(held).toBe(1)

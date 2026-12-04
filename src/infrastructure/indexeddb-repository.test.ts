@@ -5,7 +5,11 @@ import { createIndexedDbRepository } from './indexeddb-repository'
 
 const current = (id: string, updatedAt = 1): CurrentMatch => ({
   id,
-  setup: { mode: 'cricket', names: ['Ann'], config: { playerCount: 1, targets: [20, 25], targetPolicy: { kind: 'fixed' } } },
+  setup: {
+    mode: 'cricket',
+    names: ['Ann'],
+    config: { playerCount: 1, targets: [20, 25], targetPolicy: { kind: 'fixed' } },
+  },
   darts: [{ segment: 20, multiplier: 3 }],
   startedAt: 0,
   updatedAt,

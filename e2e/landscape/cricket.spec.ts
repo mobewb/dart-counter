@@ -11,7 +11,9 @@ test.beforeEach(async ({ page }) => {
   await startCricket(page)
 })
 
-test('the 8-side scoreboard scrolls on its own, the turn and the dartboard staying in view', async ({ page }, testInfo) => {
+test('the 8-side scoreboard scrolls on its own, the turn and the dartboard staying in view', async ({
+  page,
+}, testInfo) => {
   const screen = matchScreen(page)
 
   await expectSideBySide(screen.scoreboard, screen.input)

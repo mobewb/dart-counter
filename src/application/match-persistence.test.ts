@@ -50,7 +50,7 @@ describe('match persistence', () => {
     expect(entry!.results.map((r) => r.dartsThrown)).toEqual([1, 0])
   })
 
-  it('keeps each player\'s own results in a team match', async () => {
+  it("keeps each player's own results in a team match", async () => {
     const repo = memoryRepository()
     const teams = startMatch({ mode: 'x01', names: ['Ann', 'Bob', 'Cid'], teams: [0, 1, 0], options: rules })
     await play(repo, newCurrentMatch(teams, 0, 't'), [s(20), s(10), s(6), ...[0, 0, 0].map(() => s(0)), d(2)])

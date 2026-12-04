@@ -42,10 +42,16 @@ function bed({ segment, multiplier }: Dart): string[] {
 
 export function Dartboard({ label, onHit, disabled, targets, marked, aim = [] }: Props) {
   const faded = (segment: number, multiplier: Multiplier) =>
-    (targets && !targets.includes(segment)) || (aim.length > 0 && !aim.some((d) => d.segment === segment && d.multiplier === multiplier))
+    (targets && !targets.includes(segment)) ||
+    (aim.length > 0 && !aim.some((d) => d.segment === segment && d.multiplier === multiplier))
   const hit = (segment: number, multiplier: Multiplier) => () => !disabled && onHit({ segment, multiplier })
   return (
-    <svg className={`board${disabled ? ' board--off' : ''}`} viewBox="-135 -135 270 270" role="group" aria-label={label}>
+    <svg
+      className={`board${disabled ? ' board--off' : ''}`}
+      viewBox="-135 -135 270 270"
+      role="group"
+      aria-label={label}
+    >
       <circle r="124" className="board__rim" />
       <circle r="112" className="board__ring" />
       {ORDER.map((n, i) => {
@@ -54,11 +60,27 @@ export function Dartboard({ label, onHit, disabled, targets, marked, aim = [] }:
         const [sx, sy] = point((R.singleOut + R.doubleOut) / 2, i * SPAN)
         return (
           <g key={n}>
-            {([1, 3, 2] as const).flatMap((m) => bed({ segment: n, multiplier: m }).map((d, j) => (
-              <path key={`${m}-${j}`} d={d} className={(m === 1 ? (dark ? 'seg seg--dark' : 'seg seg--light') : (dark ? 'seg seg--red' : 'seg seg--green')) + (faded(n, m) ? ' seg--faded' : '')} onClick={hit(n, m)} />
-            )))}
-            <text x={lx} y={ly} className="board__num" textAnchor="middle" dominantBaseline="central">{n}</text>
-            {marked?.includes(n) && <text x={sx} y={sy} className="board__skull" textAnchor="middle" dominantBaseline="central">💀</text>}
+            {([1, 3, 2] as const).flatMap((m) =>
+              bed({ segment: n, multiplier: m }).map((d, j) => (
+                <path
+                  key={`${m}-${j}`}
+                  d={d}
+                  className={
+                    (m === 1 ? (dark ? 'seg seg--dark' : 'seg seg--light') : dark ? 'seg seg--red' : 'seg seg--green') +
+                    (faded(n, m) ? ' seg--faded' : '')
+                  }
+                  onClick={hit(n, m)}
+                />
+              )),
+            )}
+            <text x={lx} y={ly} className="board__num" textAnchor="middle" dominantBaseline="central">
+              {n}
+            </text>
+            {marked?.includes(n) && (
+              <text x={sx} y={sy} className="board__skull" textAnchor="middle" dominantBaseline="central">
+                💀
+              </text>
+            )}
           </g>
         )
       })}

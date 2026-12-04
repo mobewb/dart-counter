@@ -1,4 +1,13 @@
-import { modules, toMatchSetup, type GameModeId, type MatchSetup, type OptionsOf, type Random, type Setup, type Sides } from './modes'
+import {
+  modules,
+  toMatchSetup,
+  type GameModeId,
+  type MatchSetup,
+  type OptionsOf,
+  type Random,
+  type Setup,
+  type Sides,
+} from './modes'
 
 export const MAX_TEAMS = 4
 
@@ -28,11 +37,22 @@ export interface SidesPick {
  * (which takes 2 players or more, and 2 teams to start). The starter falls
  * back to the first side when the sides shrank below it.
  */
-export function pickSides({ playerCount, teamPlay, teams, starter }: SidesPick): { teamMode: boolean; sides: Sides; starter: number; canStart: boolean } {
+export function pickSides({ playerCount, teamPlay, teams, starter }: SidesPick): {
+  teamMode: boolean
+  sides: Sides
+  starter: number
+  canStart: boolean
+} {
   const teamMode = teamPlay && playerCount >= 2
   const sides = teamMode ? teamsFrom(teams.slice(0, playerCount)) : Array.from({ length: playerCount }, (_, i) => [i])
   return { teamMode, sides, starter: starter < sides.length ? starter : 0, canStart: !teamMode || sides.length >= 2 }
 }
+
+/** A new player's team: alternately team 1 and team 2. */
+export const defaultTeam = (player: number): number => player % 2
+
+/** The team after `team` when a player's badge is tapped, back to the first after the last. */
+export const nextTeam = (team: number, teamCount: number): number => (team + 1) % teamCount
 
 /** Draws who throws first among `sideCount` sides. */
 export const drawStarter = (sideCount: number, random: Random = Math.random): number => Math.floor(random() * sideCount)
@@ -72,7 +92,8 @@ const limitOf = (maxRounds: number | undefined) => (maxRounds === undefined ? {}
 /** The starting side to add to a config; left off for the first side, so default setups are unchanged. */
 function starterOf(starter: number | undefined, sides: number): { starter?: number } {
   if (!starter) return {}
-  if (!Number.isInteger(starter) || starter < 0 || starter >= sides) throw new Error(`The starter must be a side in [0, ${sides - 1}]`)
+  if (!Number.isInteger(starter) || starter < 0 || starter >= sides)
+    throw new Error(`The starter must be a side in [0, ${sides - 1}]`)
   return { starter }
 }
 
@@ -81,10 +102,15 @@ function setupFor<K extends GameModeId>(request: Request<K>, random: Random): Se
   const module = modules[mode]
   if (names.length > MAX_PLAYERS) throw new Error(`A match takes ${MAX_PLAYERS} players at most`)
   const teams = request.teams && teamsFrom(request.teams)
-  if (teams && (teams.length < 2 || teams.length > MAX_TEAMS)) throw new Error(`Team play needs 2 to ${MAX_TEAMS} teams`)
+  if (teams && (teams.length < 2 || teams.length > MAX_TEAMS))
+    throw new Error(`Team play needs 2 to ${MAX_TEAMS} teams`)
   const sides = teams?.length ?? names.length
   if (sides < module.minSides) throw new Error(`${mode} needs at least ${module.minSides} sides`)
-  const config = { ...module.deal(request.options, sides, random), ...limitOf(request.maxRounds), ...starterOf(request.starter, sides) }
+  const config = {
+    ...module.deal(request.options, sides, random),
+    ...limitOf(request.maxRounds),
+    ...starterOf(request.starter, sides),
+  }
   return { mode, config, names, ...(teams ? { teams } : {}) }
 }
 

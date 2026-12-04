@@ -21,7 +21,11 @@ interface Props {
   onLeave: () => void
 }
 
-type Connection = { status: 'form' } | { status: 'connecting' } | { status: 'unreachable' } | { status: 'connected'; guest: GuestParty }
+type Connection =
+  | { status: 'form' }
+  | { status: 'connecting' }
+  | { status: 'unreachable' }
+  | { status: 'connected'; guest: GuestParty }
 
 /**
  * A guest's phone: asks for the room code (unless the invite link gave it)
@@ -73,7 +77,18 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
     void join(rejoin)
   }, [])
 
-  if (guest) return <Following guest={guest} repository={repository} store={store} name={name} onName={setName} onJoin={() => join()} onLeave={onLeave} />
+  if (guest)
+    return (
+      <Following
+        guest={guest}
+        repository={repository}
+        store={store}
+        name={name}
+        onName={setName}
+        onJoin={() => join()}
+        onLeave={onLeave}
+      />
+    )
   return (
     <Shell onLeave={onLeave}>
       <section className="card">
@@ -84,12 +99,28 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
           </>
         ) : (
           <div className="names">
-            <input value={typedCode} maxLength={9} autoCapitalize="characters" autoComplete="off" aria-label={t('roomCode')} placeholder={t('roomCode')} onChange={(e) => (setTypedCode(e.target.value), setBadCode(false))} />
+            <input
+              value={typedCode}
+              maxLength={9}
+              autoCapitalize="characters"
+              autoComplete="off"
+              aria-label={t('roomCode')}
+              placeholder={t('roomCode')}
+              onChange={(e) => (setTypedCode(e.target.value), setBadCode(false))}
+            />
           </div>
         )}
-        {badCode && <p className="hint" role="alert">{t('badCode')}</p>}
+        {badCode && (
+          <p className="hint" role="alert">
+            {t('badCode')}
+          </p>
+        )}
         <NameForm name={name} remembered={remembered} onName={setName} />
-        {connection.status === 'unreachable' && <p className="hint" role="alert">{t('unreachable')}</p>}
+        {connection.status === 'unreachable' && (
+          <p className="hint" role="alert">
+            {t('unreachable')}
+          </p>
+        )}
         <button className="cta" onClick={() => join()} disabled={connection.status === 'connecting' || !name.trim()}>
           {connection.status === 'connecting' ? t('joining') : t('join')}
         </button>
@@ -104,8 +135,12 @@ function Shell({ onLeave, children }: { onLeave: () => void; children: ReactNode
   return (
     <main className="screen setup party">
       <header className="topbar">
-        <button className="ghost" onClick={onLeave} aria-label={t('back')}>←<span className="label"> {t('back')}</span></button>
-        <h1 className="topbar__info"><strong>{t('joinParty')}</strong></h1>
+        <button className="ghost" onClick={onLeave} aria-label={t('back')}>
+          ←<span className="label"> {t('back')}</span>
+        </button>
+        <h1 className="topbar__info">
+          <strong>{t('joinParty')}</strong>
+        </h1>
         <span />
       </header>
       {children}
@@ -113,16 +148,34 @@ function Shell({ onLeave, children }: { onLeave: () => void; children: ReactNode
   )
 }
 
-function NameForm({ name, remembered, onName }: { name: string; remembered: string[]; onName: (name: string) => void }) {
+function NameForm({
+  name,
+  remembered,
+  onName,
+}: {
+  name: string
+  remembered: string[]
+  onName: (name: string) => void
+}) {
   const { t } = useI18n()
   return (
     <>
       <div className="names">
-        <input value={name} maxLength={16} aria-label={t('yourName')} placeholder={t('yourName')} onChange={(e) => onName(e.target.value)} />
+        <input
+          value={name}
+          maxLength={16}
+          aria-label={t('yourName')}
+          placeholder={t('yourName')}
+          onChange={(e) => onName(e.target.value)}
+        />
       </div>
       {remembered.length > 0 && (
         <div className="party-entries" role="group" aria-label={t('rememberedNames')}>
-          {remembered.map((known) => <button key={known} className="draw-btn" onClick={() => onName(known)}>{known}</button>)}
+          {remembered.map((known) => (
+            <button key={known} className="draw-btn" onClick={() => onName(known)}>
+              {known}
+            </button>
+          ))}
         </div>
       )}
     </>
@@ -143,7 +196,16 @@ interface FollowingProps {
 function Following({ guest, repository, store, name, onName, onJoin, onLeave }: FollowingProps) {
   const state = useSyncExternalStore(guest.subscribe, guest.getState)
   const { match } = state
-  if ((state.status === 'joined' || state.status === 'waitingForHost') && match) return <GuestMatchScreen guest={guest} repository={repository} store={store} state={{ ...state, match }} onLeave={onLeave} />
+  if ((state.status === 'joined' || state.status === 'waitingForHost') && match)
+    return (
+      <GuestMatchScreen
+        guest={guest}
+        repository={repository}
+        store={store}
+        state={{ ...state, match }}
+        onLeave={onLeave}
+      />
+    )
   return (
     <Shell onLeave={onLeave}>
       <Lobby guest={guest} state={state} name={name} onName={onName} onJoin={onJoin} onLeave={onLeave} />
@@ -151,26 +213,37 @@ function Following({ guest, repository, store, name, onName, onJoin, onLeave }: 
   )
 }
 
-function Lobby({ state, name, onName, onJoin, onLeave }: Omit<FollowingProps, 'repository' | 'store'> & { state: GuestPartyState }) {
+function Lobby({
+  state,
+  name,
+  onName,
+  onJoin,
+  onLeave,
+}: Omit<FollowingProps, 'repository' | 'store'> & { state: GuestPartyState }) {
   const { t } = useI18n()
 
   if (state.status === 'outdated') {
     return (
       <section className="card" role="alert">
         <p>{t('outdated')}</p>
-        <button className="cta" onClick={() => location.reload()}>{t('reload')}</button>
+        <button className="cta" onClick={() => location.reload()}>
+          {t('reload')}
+        </button>
       </section>
     )
   }
   if (state.status === 'removed' || state.status === 'ended') {
     // Removed mid-match, the player stays in it and the admin enters their darts; from the lobby, they are off the players.
     const removedHint = state.removedFrom === 'match' ? 'removedHint' : 'removedFromLobbyHint'
-    const [title, hint] = state.status === 'removed' ? (['removed', removedHint] as const) : (['partyEnded', 'partyEndedHint'] as const)
+    const [title, hint] =
+      state.status === 'removed' ? (['removed', removedHint] as const) : (['partyEnded', 'partyEndedHint'] as const)
     return (
       <section className="card" role="alert">
         <h2>{t(title)}</h2>
         <p className="hint">{t(hint)}</p>
-        <button className="cta" onClick={onLeave}>{t('back')}</button>
+        <button className="cta" onClick={onLeave}>
+          {t('back')}
+        </button>
       </section>
     )
   }
@@ -178,33 +251,50 @@ function Lobby({ state, name, onName, onJoin, onLeave }: Omit<FollowingProps, 'r
     return (
       <section className="card" role="alert">
         <p>{t('disconnected')}</p>
-        <button className="cta" onClick={onLeave}>{t('back')}</button>
+        <button className="cta" onClick={onLeave}>
+          {t('back')}
+        </button>
       </section>
     )
   }
   if (state.status === 'waitingForHost') {
     return (
       <section className="card">
-        <p className="hint" role="status">{t('waitingForHost')}</p>
-        <button className="ghost" onClick={onLeave}>{t('leaveParty')}</button>
+        <p className="hint" role="status">
+          {t('waitingForHost')}
+        </p>
+        <button className="ghost" onClick={onLeave}>
+          {t('leaveParty')}
+        </button>
       </section>
     )
   }
   if (state.status === 'joining') {
-    if (!state.rejection) return <p className="hint" role="status">{t('joining')}</p>
+    if (!state.rejection)
+      return (
+        <p className="hint" role="status">
+          {t('joining')}
+        </p>
+      )
     if (state.rejection === 'partyFull') {
       return (
         <section className="card" role="alert">
           <p>{t('partyFullJoin')}</p>
-          <button className="cta" onClick={onLeave}>{t('back')}</button>
+          <button className="cta" onClick={onLeave}>
+            {t('back')}
+          </button>
         </section>
       )
     }
     return (
       <section className="card">
         <NameForm name={name} remembered={[]} onName={onName} />
-        <p className="hint" role="alert">{t('nameTaken')}</p>
-        <button className="cta" onClick={onJoin} disabled={!name.trim()}>{t('join')}</button>
+        <p className="hint" role="alert">
+          {t('nameTaken')}
+        </p>
+        <button className="cta" onClick={onJoin} disabled={!name.trim()}>
+          {t('join')}
+        </button>
       </section>
     )
   }
@@ -222,7 +312,9 @@ function Lobby({ state, name, onName, onJoin, onLeave }: Omit<FollowingProps, 'r
           </li>
         ))}
       </ul>
-      <button className="ghost" onClick={onLeave}>{t('leaveParty')}</button>
+      <button className="ghost" onClick={onLeave}>
+        {t('leaveParty')}
+      </button>
     </section>
   )
 }

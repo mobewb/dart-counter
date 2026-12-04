@@ -58,7 +58,10 @@ const importPeer = async () => (await import('peerjs')).Peer
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Settles with the first outcome, after `timeout` ms with `unreachable`. */
-function race<T>(timeout: number, start: (settle: (outcome: T | TransportFailure) => void) => void): Promise<T | TransportFailure> {
+function race<T>(
+  timeout: number,
+  start: (settle: (outcome: T | TransportFailure) => void) => void,
+): Promise<T | TransportFailure> {
   return new Promise((resolve) => {
     let done = false
     const timer = setTimeout(() => settle('unreachable'), timeout)

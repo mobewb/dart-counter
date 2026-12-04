@@ -17,7 +17,10 @@ export interface MatchOptions {
 export async function startMatch(page: Page, mode: GameModeName, { players = 2 }: MatchOptions = {}) {
   await page.goto('/')
   // The tile's name starts with the mode, followed by its tagline.
-  await page.getByRole('radiogroup', { name: 'Game' }).getByRole('radio', { name: new RegExp(`^${escape(mode)}\\b`) }).click()
+  await page
+    .getByRole('radiogroup', { name: 'Game' })
+    .getByRole('radio', { name: new RegExp(`^${escape(mode)}\\b`) })
+    .click()
   await page.getByRole('button', { name: /Next: players/ }).click()
 
   const more = page.getByRole('button', { name: 'Players, more' })

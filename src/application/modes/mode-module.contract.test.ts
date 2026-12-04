@@ -8,7 +8,11 @@ const miss: Dart = { segment: 0, multiplier: 1 }
 const misses = (n: number) => Array.from({ length: n }, () => miss)
 
 const requests: { [K in GameModeId]: MatchRequest & { mode: K } } = {
-  x01: { mode: 'x01', names: ['Ann', 'Bob'], options: { startScore: 501, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 } },
+  x01: {
+    mode: 'x01',
+    names: ['Ann', 'Bob'],
+    options: { startScore: 501, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 },
+  },
   cricket: { mode: 'cricket', names: ['Ann', 'Bob'], options: {} },
   crazy: { mode: 'crazy', names: ['Ann', 'Bob'], options: {} },
   clock: { mode: 'clock', names: ['Ann', 'Bob'], options: {} },

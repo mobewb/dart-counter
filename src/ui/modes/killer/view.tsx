@@ -29,7 +29,8 @@ function useKillerView({ sides, state: match }: ViewProps<'killer'>) {
           ))}
         </div>
       )
-      const status = (p: typeof me) => (!killer.isAlive(p) ? t('out') : p.killer ? <b className="killer-badge">{t('killerBadge')}</b> : t('notKiller'))
+      const status = (p: typeof me) =>
+        !killer.isAlive(p) ? t('out') : p.killer ? <b className="killer-badge">{t('killerBadge')}</b> : t('notKiller')
       const p = match.players[shown]!
       return (
         <>
@@ -43,21 +44,35 @@ function useKillerView({ sides, state: match }: ViewProps<'killer'>) {
             extra={lives(p)}
           />
           <Rivals
-            rivals={match.players.flatMap((q, i) => i === shown ? [] : [{
-              name: sides[i]!,
-              value: q.number ?? '?',
-              winner: match.winner === i,
-              out: !killer.isAlive(q),
-              extra: lives(q),
-              meta: status(q),
-            }])}
+            rivals={match.players.flatMap((q, i) =>
+              i === shown
+                ? []
+                : [
+                    {
+                      name: sides[i]!,
+                      value: q.number ?? '?',
+                      winner: match.winner === i,
+                      out: !killer.isAlive(q),
+                      extra: lives(q),
+                      meta: status(q),
+                    },
+                  ],
+            )}
           />
         </>
       )
     })(),
     turnExtras: !finished && (
       <span className="chip chip--checkout">
-        {drawing ? t('drawNumber') : me.killer ? t('killerAim') : <>{t('aimAt')} <b>D{me.number}</b></>}
+        {drawing ? (
+          t('drawNumber')
+        ) : me.killer ? (
+          t('killerAim')
+        ) : (
+          <>
+            {t('aimAt')} <b>D{me.number}</b>
+          </>
+        )}
       </span>
     ),
     targets,

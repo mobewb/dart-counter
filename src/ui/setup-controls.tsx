@@ -23,14 +23,34 @@ export function Stepper({ label, value, min, max, step = 1, format = String, onC
   const { t } = useI18n()
   return (
     <div className="stepper" role="group" aria-label={label}>
-      <button onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label={`${label}, ${t('decrease')}`}>−</button>
+      <button
+        onClick={() => onChange(Math.max(min, value - step))}
+        disabled={value <= min}
+        aria-label={`${label}, ${t('decrease')}`}
+      >
+        −
+      </button>
       <output aria-live="polite">{format(value)}</output>
-      <button onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label={`${label}, ${t('increase')}`}>+</button>
+      <button
+        onClick={() => onChange(Math.min(max, value + step))}
+        disabled={value >= max}
+        aria-label={`${label}, ${t('increase')}`}
+      >
+        +
+      </button>
     </div>
   )
 }
 
-export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (v: boolean) => void
+}) {
   return (
     <label className="toggle">
       <span>{label}</span>
@@ -62,15 +82,32 @@ export function useGameSettings(initial: MatchSetup | undefined) {
     const rules = { startScore, doubleIn, doubleOut, legsToWinSet: legs, setsToWinMatch: sets }
     const common = { ...players, maxRounds }
     return startMatch(
-      kind === 'x01' ? { mode: kind, options: rules, ...common }
-        : kind === 'killer' ? { mode: kind, options: { lives }, ...common }
+      kind === 'x01'
+        ? { mode: kind, options: rules, ...common }
+        : kind === 'killer'
+          ? { mode: kind, options: { lives }, ...common }
           : { mode: kind, options: {}, ...common },
     )
   }
 
   return {
-    kind, setKind, startScore, setStartScore, doubleIn, setDoubleIn, doubleOut, setDoubleOut,
-    legs, setLegs, sets, setSets, lives, setLives, maxRounds, setMaxRounds, start,
+    kind,
+    setKind,
+    startScore,
+    setStartScore,
+    doubleIn,
+    setDoubleIn,
+    doubleOut,
+    setDoubleOut,
+    legs,
+    setLegs,
+    sets,
+    setSets,
+    lives,
+    setLives,
+    maxRounds,
+    setMaxRounds,
+    start,
   }
 }
 
@@ -92,7 +129,12 @@ export function GameSettingsCards({ settings, pickerOpen }: { settings: GameSett
       {kind === 'x01' && (
         <section className="card">
           <h2>{t('startScore')}</h2>
-          <SegControl label={t('startScore')} options={SCORES.map((s) => ({ value: s, label: String(s) }))} value={startScore} onChange={settings.setStartScore} />
+          <SegControl
+            label={t('startScore')}
+            options={SCORES.map((s) => ({ value: s, label: String(s) }))}
+            value={startScore}
+            onChange={settings.setStartScore}
+          />
         </section>
       )}
 
@@ -125,7 +167,15 @@ export function GameSettingsCards({ settings, pickerOpen }: { settings: GameSett
       <section className="card">
         <div className="card__row">
           <h2>{t('maxRounds')}</h2>
-          <Stepper label={t('maxRounds')} value={maxRounds} min={0} max={50} step={5} format={(v) => (v === 0 ? t('off') : String(v))} onChange={settings.setMaxRounds} />
+          <Stepper
+            label={t('maxRounds')}
+            value={maxRounds}
+            min={0}
+            max={50}
+            step={5}
+            format={(v) => (v === 0 ? t('off') : String(v))}
+            onChange={settings.setMaxRounds}
+          />
         </div>
         {maxRounds > 0 && <p className="hint">{t(limitHint)}</p>}
       </section>

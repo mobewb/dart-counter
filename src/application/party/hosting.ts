@@ -12,7 +12,8 @@ import type { HostLink, PartyTransport } from './transport'
  */
 
 /** The room this phone hosted before a reload, under its code; else a room under a fresh code. */
-const reopenRoom = (transport: PartyTransport, saved: Pick<HostedParty, 'code'> | undefined) => openRoom(transport, { reclaim: saved?.code })
+const reopenRoom = (transport: PartyTransport, saved: Pick<HostedParty, 'code'> | undefined) =>
+  openRoom(transport, { reclaim: saved?.code })
 
 /** The lobby this phone hosted before a reload, if any. */
 export function savedLobby(store: PartyStore): (SavedLobby & { code: string }) | undefined {
@@ -30,7 +31,10 @@ export function endHostedParty(party: Pick<PartyLobby, 'close'> | undefined, sto
 }
 
 /** Opens the lobby's room: the one this phone hosted before a reload, with the lobby it had, or a fresh one. */
-export async function openLobbyRoom(transport: PartyTransport, store: PartyStore): Promise<{ link: HostLink; restore?: SavedLobby }> {
+export async function openLobbyRoom(
+  transport: PartyTransport,
+  store: PartyStore,
+): Promise<{ link: HostLink; restore?: SavedLobby }> {
   const restore = savedLobby(store)
   return { link: await reopenRoom(transport, restore), restore }
 }
@@ -73,9 +77,14 @@ interface MatchOptions {
  * Hosts the party's match over `link` (see hostPartyMatch), and keeps what a
  * reload needs to open it again in `store`.
  */
-export function startHostedMatch(link: HostLink, store: PartyStore, { repository, current, bindings, guests, removed, admin }: MatchOptions): PartyMatchHost {
+export function startHostedMatch(
+  link: HostLink,
+  store: PartyStore,
+  { repository, current, bindings, guests, removed, admin }: MatchOptions,
+): PartyMatchHost {
   const party = hostPartyMatch(link, { repository, current, bindings, admin, guests, removed })
-  const save = ({ bindings, removed }: Pick<PartyMatchHostState, 'bindings' | 'removed'>) => store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings, removed, admin })
+  const save = ({ bindings, removed }: Pick<PartyMatchHostState, 'bindings' | 'removed'>) =>
+    store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings, removed, admin })
   // Kept up to date whenever they change, e.g. a phone removed: a reload must not let it back in.
   let saved = party.getState()
   save(saved)
@@ -92,7 +101,11 @@ export function startHostedMatch(link: HostLink, store: PartyStore, { repository
  * no party for that match; null too if the room is lost, and the match goes
  * on, on this phone alone.
  */
-export async function reopenHostedMatch(transport: PartyTransport, store: PartyStore, { repository, current }: Pick<MatchOptions, 'repository' | 'current'>): Promise<HostedMatch | null> {
+export async function reopenHostedMatch(
+  transport: PartyTransport,
+  store: PartyStore,
+  { repository, current }: Pick<MatchOptions, 'repository' | 'current'>,
+): Promise<HostedMatch | null> {
   const hosted = store.hosted()
   if (hosted?.phase !== 'match' || hosted.matchId !== current.id) return null
   let link: HostLink
@@ -103,5 +116,14 @@ export async function reopenHostedMatch(transport: PartyTransport, store: PartyS
     store.clearHosted()
     return null
   }
-  return { party: startHostedMatch(link, store, { repository, current, bindings: hosted.bindings, removed: hosted.removed, admin: hosted.admin }), admin: hosted.admin }
+  return {
+    party: startHostedMatch(link, store, {
+      repository,
+      current,
+      bindings: hosted.bindings,
+      removed: hosted.removed,
+      admin: hosted.admin,
+    }),
+    admin: hosted.admin,
+  }
 }

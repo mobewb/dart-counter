@@ -6,14 +6,23 @@ const v = PROTOCOL_VERSION
 const setup = startMatch({ mode: 'cricket', names: ['Ann', 'Bob'], options: {} })
 const snapshot: PartySnapshot = {
   match: { id: 'm1', setup, darts: [{ segment: 20, multiplier: 3 }] },
-  players: [{ name: 'Ann', device: 'guest', online: true }, { name: 'Bob', device: null, online: false }],
+  players: [
+    { name: 'Ann', device: 'guest', online: true },
+    { name: 'Bob', device: null, online: false },
+  ],
   you: 0,
 }
 
 describe('guest messages', () => {
   it('reads the intents a guest sends', () => {
-    expect(parseGuestMessage({ v, type: 'join', name: 'Ann', token: 't1' })).toEqual({ ok: true, message: { type: 'join', name: 'Ann', token: 't1' } })
-    expect(parseGuestMessage({ v, type: 'throw', dart: { segment: 25, multiplier: 2 } })).toEqual({ ok: true, message: { type: 'throw', dart: { segment: 25, multiplier: 2 } } })
+    expect(parseGuestMessage({ v, type: 'join', name: 'Ann', token: 't1' })).toEqual({
+      ok: true,
+      message: { type: 'join', name: 'Ann', token: 't1' },
+    })
+    expect(parseGuestMessage({ v, type: 'throw', dart: { segment: 25, multiplier: 2 } })).toEqual({
+      ok: true,
+      message: { type: 'throw', dart: { segment: 25, multiplier: 2 } },
+    })
     expect(parseGuestMessage({ v, type: 'undo' })).toEqual({ ok: true, message: { type: 'undo' } })
   })
 
@@ -42,30 +51,54 @@ describe('guest messages', () => {
 
 describe('host messages', () => {
   it('reads a snapshot, a rejection and a version mismatch', () => {
-    expect(parseHostMessage(toWire({ type: 'snapshot', snapshot }))).toEqual({ ok: true, message: { type: 'snapshot', snapshot } })
-    expect(parseHostMessage({ v, type: 'rejected', reason: 'notYourTurn' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'notYourTurn' } })
+    expect(parseHostMessage(toWire({ type: 'snapshot', snapshot }))).toEqual({
+      ok: true,
+      message: { type: 'snapshot', snapshot },
+    })
+    expect(parseHostMessage({ v, type: 'rejected', reason: 'notYourTurn' })).toEqual({
+      ok: true,
+      message: { type: 'rejected', reason: 'notYourTurn' },
+    })
   })
 
   it('reads the admin removing the guest, ending the party, and a full party', () => {
-    expect(parseHostMessage(toWire({ type: 'removed', from: 'match' }))).toEqual({ ok: true, message: { type: 'removed', from: 'match' } })
+    expect(parseHostMessage(toWire({ type: 'removed', from: 'match' }))).toEqual({
+      ok: true,
+      message: { type: 'removed', from: 'match' },
+    })
     expect(parseHostMessage({ v, type: 'removed', from: 'elsewhere' })).toEqual({ ok: false, error: 'malformed' })
     expect(parseHostMessage(toWire({ type: 'partyEnded' }))).toEqual({ ok: true, message: { type: 'partyEnded' } })
-    expect(parseHostMessage({ v, type: 'rejected', reason: 'partyFull' })).toEqual({ ok: true, message: { type: 'rejected', reason: 'partyFull' } })
+    expect(parseHostMessage({ v, type: 'rejected', reason: 'partyFull' })).toEqual({
+      ok: true,
+      message: { type: 'rejected', reason: 'partyFull' },
+    })
   })
 
   it('rejects a snapshot whose player has an unknown device', () => {
     const players = [{ name: 'Ann', device: 'phone', online: true }]
-    expect(parseHostMessage({ v, type: 'snapshot', snapshot: { ...snapshot, players } })).toEqual({ ok: false, error: 'malformed' })
+    expect(parseHostMessage({ v, type: 'snapshot', snapshot: { ...snapshot, players } })).toEqual({
+      ok: false,
+      error: 'malformed',
+    })
   })
 
   it('reads the version mismatch reply of a host on any protocol version', () => {
-    expect(parseHostMessage({ v: 99, type: 'versionMismatch', version: 99 })).toEqual({ ok: true, message: { type: 'versionMismatch', version: 99 } })
-    expect(parseHostMessage({ v: 99, type: 'rejected', reason: 'notYourTurn' })).toEqual({ ok: false, error: 'versionMismatch' })
+    expect(parseHostMessage({ v: 99, type: 'versionMismatch', version: 99 })).toEqual({
+      ok: true,
+      message: { type: 'versionMismatch', version: 99 },
+    })
+    expect(parseHostMessage({ v: 99, type: 'rejected', reason: 'notYourTurn' })).toEqual({
+      ok: false,
+      error: 'versionMismatch',
+    })
   })
 
   it('reads a lobby snapshot, with no match yet', () => {
     const lobby = { ...snapshot, match: null, you: null }
-    expect(parseHostMessage({ v, type: 'snapshot', snapshot: lobby })).toEqual({ ok: true, message: { type: 'snapshot', snapshot: lobby } })
+    expect(parseHostMessage({ v, type: 'snapshot', snapshot: lobby })).toEqual({
+      ok: true,
+      message: { type: 'snapshot', snapshot: lobby },
+    })
   })
 
   it('rejects a snapshot that is not one', () => {

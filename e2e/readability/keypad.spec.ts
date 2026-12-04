@@ -17,7 +17,9 @@ test.beforeEach(async ({ page }) => {
   await useKeypad(page)
 })
 
-test('the keypad is capped in width, centred in its column, with tall buttons, and the page does not scroll', async ({ page }, testInfo) => {
+test('the keypad is capped in width, centred in its column, with tall buttons, and the page does not scroll', async ({
+  page,
+}, testInfo) => {
   const screen = matchScreen(page)
 
   expect((await boxOf(screen.keypad)).width, 'the keypad is stretched').toBeLessThanOrEqual(MAX_KEYPAD_WIDTH)

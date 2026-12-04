@@ -16,7 +16,8 @@ export async function openSetup(page: Page) {
 
 /** The areas of setup's game step, and of its players step once reached. */
 export function setupScreen(page: Page) {
-  const card = (heading: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
+  const card = (heading: string) =>
+    page.locator('section').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
   return {
     /** The game mode card: the game mode picker and its hint. */
     gameMode: card('Game'),
