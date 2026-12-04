@@ -118,6 +118,12 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketClose(socket: WebSocket) {
+    // Answers the phone's close frame: until it hears it, its socket never fires `close`.
+    try {
+      socket.close()
+    } catch {
+      // Already closed.
+    }
     const from = attachment(socket)
     if (!from.closedByRoom) await this.left(from)
   }

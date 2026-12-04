@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { startLocalRelay } from '../../../relay/test/local-relay'
+import { startLocalRelay, TEST_KEEPALIVE_MS } from '../../../relay/test/local-relay'
 import { drawRoomCode } from '../../application/party/room-code'
 import { isTransportError, type GuestLink, type HostLink, type PartyTransport } from '../../application/party/transport'
 import { createBroadcastChannelTransport } from './broadcast-channel-transport'
@@ -56,7 +56,12 @@ const adapters: [string, () => Network][] = [
       const codes = new Map<string, string>()
       return () =>
         isolated(
-          createWebSocketTransport({ url: relay.url, timeout: 2_000, keepalive: 50, store: phoneStore() }),
+          createWebSocketTransport({
+            url: relay.url,
+            timeout: 2_000,
+            keepalive: TEST_KEEPALIVE_MS,
+            store: phoneStore(),
+          }),
           codes,
         )
     },
