@@ -61,5 +61,7 @@ export const CLOSE = {
 export const PING = 'ping'
 export const PONG = 'pong'
 
-/** Letters and digits that can't be misread: no 0/O, 1/I/L. Six of them make a room code. */
-export const ROOM_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/
+/** Letters and digits that can't be misread: no 0/O, 1/I/L. The app draws room codes from them too. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+export const ROOM_CODE_LENGTH = 6
+export const ROOM_CODE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`)

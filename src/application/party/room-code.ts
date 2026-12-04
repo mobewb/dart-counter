@@ -1,8 +1,7 @@
+// The relay checks the codes it is asked for against the same alphabet: one source, shared with it.
+import { ROOM_CODE_ALPHABET as ALPHABET, ROOM_CODE_LENGTH as LENGTH } from '../../../relay/src/wire'
 import { isTransportError, type HostLink, type PartyTransport } from './transport'
 
-/** Letters and digits that can't be misread: no 0/O, 1/I/L. */
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-const LENGTH = 6
 /** How many codes a host draws before giving up; a clash is already rare. */
 const ATTEMPTS = 5
 
