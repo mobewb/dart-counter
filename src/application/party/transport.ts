@@ -2,8 +2,7 @@
  * The party transport port: how the host and its guests' phones reach each
  * other. Messages are opaque here (`unknown`); the protocol reads them.
  * Adapters live in infrastructure: an in-memory/BroadcastChannel fake for
- * tests, PeerJS for real phones, and a WebSocket adapter to our relay
- * (relay/), which is to replace PeerJS.
+ * tests, and a WebSocket adapter to our relay (relay/) for real phones.
  */
 
 /** An opaque id the transport gives each guest connection. A reconnecting guest gets a new one. */

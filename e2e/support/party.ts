@@ -8,7 +8,7 @@ import { test as base } from './test'
  * storage, like a real phone). BroadcastChannel does not cross contexts, so a
  * bridge relays it: each page's BroadcastChannel is replaced by one that posts
  * through Playwright, which hands the message to every other page of the
- * party. The flag also makes the app pick its test transport over PeerJS.
+ * party. The flag also makes the app pick its test transport over the relay.
  */
 
 /** Runs in each page before the app: the test flag and the bridged BroadcastChannel. */
