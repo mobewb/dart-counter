@@ -1,0 +1,21 @@
+// The party relay: a Cloudflare Worker with one Durable Object per room code.
+// It forwards messages between a party's host and its guests, unread.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "dart-counter-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    // How long, in ms, a room waits for its dropped host to come back with the room secret.
+    "GRACE_MS": 120000,
+    // The most guests connected to one room at once.
+    "MAX_GUESTS": 24,
+    // The largest message, in bytes, the relay forwards.
+    "MAX_MESSAGE_BYTES": 65536,
+  },
+  "observability": { "enabled": true },
+}

@@ -1,12 +1,34 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { startLocalRelay } from '../../../relay/test/local-relay'
+import { drawRoomCode } from '../../application/party/room-code'
 import { isTransportError, type GuestLink, type HostLink, type PartyTransport } from '../../application/party/transport'
 import { createBroadcastChannelTransport } from './broadcast-channel-transport'
 import { createMemoryTransport } from './memory-transport'
 import { createPeerJsTransport } from './peerjs-transport'
 import { createStubBroker } from './stub-peerjs'
+import { createWebSocketTransport } from './websocket-transport'
 
 /** A network: every device made from it can reach the others, and no one else. */
 type Network = () => PartyTransport
+
+/** The relay Worker, run locally for the WebSocket adapter. */
+let relay: Awaited<ReturnType<typeof startLocalRelay>>
+beforeAll(async () => {
+  relay = await startLocalRelay()
+}, 30_000)
+afterAll(() => relay.stop())
+
+/**
+ * Keeps one network's rooms apart from every other's on the shared relay:
+ * each code the tests use stands for a fresh code of its own on the relay.
+ */
+function isolated(transport: PartyTransport, codes: Map<string, string>): PartyTransport {
+  const onRelay = (code: string) => codes.get(code) ?? (codes.set(code, drawRoomCode()), codes.get(code)!)
+  return {
+    host: async (code, options) => ({ ...(await transport.host(onRelay(code), options)), code }),
+    join: (code) => transport.join(onRelay(code)),
+  }
+}
 
 const adapters: [string, () => Network][] = [
   [
@@ -28,6 +50,13 @@ const adapters: [string, () => Network][] = [
     () => {
       const broker = createStubBroker()
       return () => createPeerJsTransport({ loadPeer: broker.load, timeout: 100 })
+    },
+  ],
+  [
+    'WebSocket relay',
+    () => {
+      const codes = new Map<string, string>()
+      return () => isolated(createWebSocketTransport({ url: relay.url, timeout: 2_000 }), codes)
     },
   ],
 ]
