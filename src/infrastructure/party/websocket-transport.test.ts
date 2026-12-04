@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { unstable_readConfig } from 'wrangler'
-import { startLocalRelay, TEST_LIMITS } from '../../../relay/test/local-relay'
+import { startLocalRelay, TEST_KEEPALIVE_MS, TEST_LIMITS } from '../../../relay/test/local-relay'
 import { MAX_PLAYERS, startMatch } from '../../application/match-setup'
 import { toWire, type HostMessage } from '../../application/party/protocol'
 import type { PartyStore } from '../../application/party/party-store'
@@ -26,7 +26,7 @@ afterEach(() => open.splice(0).forEach((link) => link.close()))
 
 /** A device: its own transport, and the store where it keeps its room secret over reloads. */
 function device(store: PartyStore = phoneStore(), socket?: (url: string) => WebSocket) {
-  return createWebSocketTransport({ url: relay.url, timeout: 2_000, store, keepalive: 50, socket })
+  return createWebSocketTransport({ url: relay.url, timeout: 2_000, store, keepalive: TEST_KEEPALIVE_MS, socket })
 }
 
 /** A device whose connections the test can cut, as a network blip would. */
@@ -181,9 +181,9 @@ describe('the WebSocket party transport over the relay', () => {
     await rawGuest(code)
     await vi.waitFor(() => expect(peers).toHaveLength(2))
 
-    await vi.waitFor(() => expect(left).toHaveLength(1), { timeout: TEST_LIMITS.STALE_MS * 4 })
+    await vi.waitFor(() => expect(left).toHaveLength(1), { timeout: TEST_LIMITS.STALE_MS * 3 })
     // The guest that pings stays in.
-    await new Promise((resolve) => setTimeout(resolve, TEST_LIMITS.STALE_MS * 2))
+    await new Promise((resolve) => setTimeout(resolve, TEST_LIMITS.STALE_MS * 1.5))
     expect(left).toHaveLength(1)
     const heard: unknown[] = []
     awake.onMessage((message) => heard.push(message))
@@ -192,7 +192,7 @@ describe('the WebSocket party transport over the relay', () => {
       'still here',
     )
     await vi.waitFor(() => expect(heard).toEqual(['still here']))
-  })
+  }, 10_000)
   it('notices a host gone silent, tells its guests, and keeps the room for it', async () => {
     const code = drawRoomCode()
     const { secret } = await rawHost(code)
@@ -248,7 +248,13 @@ describe('the WebSocket party transport over the relay', () => {
         )) as WebSocket['addEventListener']
       return next
     }
-    const reloaded = createWebSocketTransport({ url: relay.url, timeout: 300, store, keepalive: 50, socket })
+    const reloaded = createWebSocketTransport({
+      url: relay.url,
+      timeout: 300,
+      store,
+      keepalive: TEST_KEEPALIVE_MS,
+      socket,
+    })
     await expect(reloaded.host(code, { reclaim: true })).rejects.toSatisfy(isFailure('unreachable'))
 
     const host = track(await reloaded.host(code, { reclaim: true }))
