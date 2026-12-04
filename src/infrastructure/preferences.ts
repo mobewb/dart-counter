@@ -135,6 +135,7 @@ export function rememberPartyName(name: string, store = defaultStore()): void {
 }
 
 const HOSTED_PARTY = `${STORAGE_NAME}:hosted-party`
+const HOSTED_ROOM_SECRET = `${STORAGE_NAME}:hosted-room-secret`
 const JOINED_PARTY = `${STORAGE_NAME}:joined-party`
 
 const isBindings = (value: unknown): value is Bindings =>
@@ -174,6 +175,17 @@ export function saveHostedParty(party: HostedParty, store = defaultStore()): voi
 
 export function clearHostedParty(store = defaultStore()): void {
   write(store, HOSTED_PARTY, 'null')
+  write(store, HOSTED_ROOM_SECRET, 'null')
+}
+
+/** The relay's secret for the room `code` this phone hosts, kept with its party; undefined if none, or another room's. */
+export function loadRoomSecret(code: string, store = defaultStore()): string | undefined {
+  const saved = readJson(store, HOSTED_ROOM_SECRET)
+  return isRecord(saved) && saved.code === code && typeof saved.secret === 'string' ? saved.secret : undefined
+}
+
+export function saveRoomSecret(code: string, secret: string, store = defaultStore()): void {
+  write(store, HOSTED_ROOM_SECRET, JSON.stringify({ code, secret }))
 }
 
 export function loadJoinedParty(store = defaultStore()): JoinedParty | undefined {
