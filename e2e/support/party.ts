@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test'
 import { browserDefaults, emulate, type Device } from './devices'
 import { matchScreen, useKeypad } from './match'
 import { test as base } from './test'
@@ -79,9 +79,9 @@ function partyNetwork(browser: Browser, device: Device, baseURL: string | undefi
   return {
     /** Links the test's own context, e.g. the host's phone. */
     link,
-    /** A new phone of the party, with its own storage. */
-    async phone(): Promise<Page> {
-      const context = await browser.newContext({ ...browserDefaults, ...emulate(device), baseURL })
+    /** A new phone of the party, with its own storage; `options` e.g. for its locale. */
+    async phone(options: BrowserContextOptions = {}): Promise<Page> {
+      const context = await browser.newContext({ ...browserDefaults, ...emulate(device), baseURL, ...options })
       await link(context)
       return context.newPage()
     },
