@@ -4,7 +4,7 @@ import { hostPartyMatch, type PartyMatchHost, type PartyMatchHostState } from '.
 import { hostLobby, type JoinedPhones, type PartyLobby, type SavedLobby } from './lobby'
 import type { HostedParty, PartyStore } from './party-store'
 import { openRoom } from './room-code'
-import type { HostLink, PartyTransport } from './transport'
+import { isTransportError, type HostLink, type PartyTransport } from './transport'
 
 /*
  * The party a phone hosts, over reloads: its lobby or its match is kept in
@@ -30,18 +30,32 @@ export function endHostedParty(party: Pick<PartyLobby, 'close'> | undefined, sto
   store.clearHosted()
 }
 
-/** Opens the lobby's room: the one this phone hosted before a reload, with the lobby it had, or a fresh one. */
+/**
+ * Opens the lobby's room: the one this phone hosted before a reload, with
+ * the lobby it had, or a fresh one. If another host holds that code by now,
+ * the saved lobby is forgotten and a fresh room opened instead.
+ */
 export async function openLobbyRoom(
   transport: PartyTransport,
   store: PartyStore,
 ): Promise<{ link: HostLink; restore?: SavedLobby }> {
   const restore = savedLobby(store)
-  return { link: await reopenRoom(transport, restore), restore }
+  try {
+    return { link: await reopenRoom(transport, restore), restore }
+  } catch (error) {
+    if (!restore || !isTransportError(error, 'roomTaken')) throw error
+    store.clearHosted()
+    return { link: await reopenRoom(transport, undefined) }
+  }
 }
+
+/** Once the party's room is lost for good, a reload must not try to take it back: this phone forgets the party. */
+const forgetWhenLost = (link: HostLink, store: PartyStore) => link.onLost(() => store.clearHosted())
 
 /** Runs the party's lobby over `link` (see hostLobby), and keeps it in `store` after every change. */
 export function hostedLobby(link: HostLink, store: PartyStore, options: Parameters<typeof hostLobby>[1]): PartyLobby {
   const lobby = hostLobby(link, options)
+  forgetWhenLost(link, store)
   const save = () => {
     const { code, players, bindings, removed } = lobby.getState()
     store.saveHosted({ code, phase: 'lobby', players, bindings, removed })
@@ -83,6 +97,7 @@ export function startHostedMatch(
   { repository, current, bindings, guests, removed, admin }: MatchOptions,
 ): PartyMatchHost {
   const party = hostPartyMatch(link, { repository, current, bindings, admin, guests, removed })
+  forgetWhenLost(link, store)
   const save = ({ bindings, removed }: Pick<PartyMatchHostState, 'bindings' | 'removed'>) =>
     store.saveHosted({ code: link.code, phase: 'match', matchId: current.id, bindings, removed, admin })
   // Kept up to date whenever they change, e.g. a phone removed: a reload must not let it back in.

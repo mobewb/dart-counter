@@ -202,6 +202,7 @@ const dict = {
     leaveParty: 'Leave',
     openingRoom: 'Opening the party…',
     roomFailed: "Couldn't open the party. Check the internet connection.",
+    roomLost: "The party's room was lost: guests can't reach it any more. Try again to open it under a new code.",
     retry: 'Try again',
     rememberedNames: 'Names used on this phone',
     partyFull: 'The party has 8 players: the most a match takes.',
@@ -432,6 +433,8 @@ const dict = {
     leaveParty: 'Quitter',
     openingRoom: 'Ouverture de la partie…',
     roomFailed: "Impossible d'ouvrir la partie. Vérifiez la connexion internet.",
+    roomLost:
+      'La salle de la partie a été perdue : les invités ne peuvent plus la rejoindre. Réessayez pour la rouvrir sous un nouveau code.',
     retry: 'Réessayer',
     rememberedNames: 'Noms utilisés sur ce téléphone',
     partyFull: 'La partie compte 8 joueurs : le maximum pour un match.',

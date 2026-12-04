@@ -46,9 +46,11 @@ export function App({ repository, transport, partyStore }: Props) {
     setTypedRoom(null)
     go({ screen: 'home' })
   }
-  const hosted = useHostedParty(repository, partyStore)
-  const { resume } = hosted
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
+  const hosted = useHostedParty(repository, partyStore, (darts) =>
+    setCurrent((match) => match && { ...match, darts: [...darts] }),
+  )
+  const { resume } = hosted
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
   const [last, setLast] = useState<MatchSetup | undefined>(() => loadLastSetup())

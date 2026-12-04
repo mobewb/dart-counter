@@ -6,6 +6,7 @@ import type { CurrentMatch, FinishedMatch, MatchRepository } from '../match-repo
 import { newCurrentMatch } from '../match-persistence'
 import { startMatch } from '../match-setup'
 import { guestParty } from './guest'
+import type { HostLink } from './transport'
 import {
   endHostedParty,
   hostedLobby,
@@ -36,6 +37,15 @@ function memoryStorage() {
   }
 }
 
+/** A host link whose room the test can lose, as when another connection takes it back. */
+function losable(link: HostLink): { link: HostLink; lose: () => void } {
+  const lost = new Set<() => void>()
+  return {
+    link: { ...link, onLost: (listener) => (lost.add(listener), () => void lost.delete(listener)) },
+    lose: () => lost.forEach((listener) => listener()),
+  }
+}
+
 /** Lets every message in flight arrive. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -48,7 +58,7 @@ async function hostedMatch() {
   const repository = memoryRepository()
   const store = createLocalPartyStore(memoryStorage())
   const current = newCurrentMatch(clock, 0, 'm1')
-  const link = await transport.host(CODE)
+  const { link, lose } = losable(await transport.host(CODE))
   const party = startHostedMatch(link, store, {
     repository,
     current,
@@ -65,7 +75,7 @@ async function hostedMatch() {
     link.close()
     return reopenHostedMatch(transport, store, { repository, current })
   }
-  return { party, store, join, reload }
+  return { party, store, join, reload, lose }
 }
 
 describe('a hosted match over a reload', () => {
@@ -92,6 +102,16 @@ describe('a hosted match over a reload', () => {
     endHostedParty(party, store)
     await settle()
     expect(ann.getState().status).toBe('ended')
+    expect(await reload()).toBeNull()
+  })
+
+  it('goes on alone once its room is lost, and is not reopened after a reload', async () => {
+    const { party, store, lose, reload } = await hostedMatch()
+    const lost = vi.fn()
+    party.onLost(lost)
+    lose()
+    expect(lost).toHaveBeenCalledOnce()
+    expect(store.hosted()).toBeUndefined()
     expect(await reload()).toBeNull()
   })
 
@@ -127,6 +147,32 @@ describe('a hosted lobby over a reload', () => {
     await settle()
     expect(back.getState()).toMatchObject({ status: 'removed', removedFrom: 'lobby' })
     expect(after.getState().players.map((p) => p.name)).toEqual(['Max'])
+  })
+
+  it('is forgotten once its room is lost, and the app hears it', async () => {
+    const transport = createMemoryTransport()
+    const store = createLocalPartyStore(memoryStorage())
+    const { link, lose } = losable((await openLobbyRoom(transport, store)).link)
+    const lobby = hostedLobby(link, store, { admin: 'Max' })
+    const lost = vi.fn()
+    lobby.onLost(lost)
+    lose()
+    expect(lost).toHaveBeenCalledOnce()
+    expect(hostsSavedLobby(store)).toBe(false)
+  })
+
+  it('opens under a fresh code when another host holds the one it had before a reload', async () => {
+    const transport = createMemoryTransport()
+    const store = createLocalPartyStore(memoryStorage())
+    const before = await openLobbyRoom(transport, store)
+    hostedLobby(before.link, store, { admin: 'Max' })
+    // The relay gave the code to another host meanwhile.
+    before.link.close()
+    await transport.host(before.link.code)
+
+    const { link, restore } = await openLobbyRoom(transport, store)
+    expect(link.code).not.toBe(before.link.code)
+    expect(restore).toBeUndefined()
   })
 
   it('is opened again until the admin leaves it, ending the party', async () => {
