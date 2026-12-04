@@ -10,7 +10,7 @@ A mobile-first dart scoring web app. Pick a game, enter the players, and tap the
 - **English and French**
 - **Works offline** and can be installed on a phone's home screen (party mode needs internet; solo play does not)
 - **Party mode:** each player enters their own darts on their own phone, joining the admin's phone by QR code or room code
-- **No backend:** all data stays in the browser (IndexedDB and `localStorage`); a party links phones directly (WebRTC), introduced by the public PeerJS broker
+- **No backend:** all data stays in the browser (IndexedDB and `localStorage`); a party's phones talk through a small relay of our own (a Cloudflare Worker, `relay/`), which only forwards their messages
 
 See [FEATURES.md](FEATURES.md) for the full rules and features of each mode.
 
@@ -23,11 +23,12 @@ npm install
 npm run dev
 ```
 
-Then open the URL that Vite prints.
+Then open the URL that Vite prints. To play a party locally, also run the relay in a second terminal: `npm run relay:dev` (the dev app connects to `ws://localhost:8787`).
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the dev server |
+| `npm run relay:dev` | Run the party relay Worker locally (`wrangler dev`, port 8787) |
 | `npm run build` | Type-check and build for production (into `dist/`) |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Type-check only |
@@ -81,4 +82,17 @@ The formatter covers the code and config files; Markdown, CSS and HTML are left 
 ## Deployment
 
 - **GitHub Pages** (`.github/workflows/pages.yml`): `main` is served at the site root and `develop` under `/develop/`, each with its own storage.
-- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch.
+- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch. It is built without a relay URL, so party mode there only works against a local relay.
+- **Party relay** (`.github/workflows/relay.yml`): wrangler deploys the Worker of `relay/` on every push, `main` to the `dart-counter-relay` Worker and `develop` to `dart-counter-relay-develop` (the `develop` env of `relay/wrangler.jsonc`). The Pages builds point at the matching relay: `wss://dart-counter-relay.<subdomain>.workers.dev` and `wss://dart-counter-relay-develop.<subdomain>.workers.dev`.
+
+### Party relay settings
+
+Set these in the GitHub repository settings (Secrets and variables → Actions). Until all three are set, the relay deploy is skipped (not failed) and the Pages builds have no relay URL (they fall back to `ws://localhost:8787`, so parties don't work on the deployed site).
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | secret | A Cloudflare API token from the "Edit Cloudflare Workers" template |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | The Cloudflare account ID (Workers & Pages overview, right-hand column) |
+| `CLOUDFLARE_WORKERS_SUBDOMAIN` | variable | The account's `workers.dev` subdomain, e.g. `mobewb` for `*.mobewb.workers.dev` |
+
+The app reads the relay URL at build time from `VITE_RELAY_URL`; a local build without it uses `ws://localhost:8787`. The relay runs on the Workers Free plan (SQLite-backed Durable Objects, WebSocket hibernation).
