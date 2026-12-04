@@ -14,8 +14,9 @@
     "GRACE_MS": 120000,
     // The most guests connected to one room at once.
     "MAX_GUESTS": 24,
-    // The largest message, in bytes, the relay forwards.
-    "MAX_MESSAGE_BYTES": 65536,
+    // The largest message, in bytes, the relay forwards: 1 MiB, Cloudflare's own WebSocket limit. A snapshot
+    // carries the whole dart log; the longest match (8 players, 100 turns each) makes a frame of about 80 KiB.
+    "MAX_MESSAGE_BYTES": 1048576,
     // How long, in ms, a connection may go without a ping before the room takes it for gone (a phone asleep).
     // The room checks every STALE_MS / 2, so a sleeping phone shows offline within about 1.5 × STALE_MS.
     "STALE_MS": 6000,
@@ -29,7 +30,7 @@
       "durable_objects": {
         "bindings": [{ "name": "ROOMS", "class_name": "Room" }],
       },
-      "vars": { "GRACE_MS": 120000, "MAX_GUESTS": 24, "MAX_MESSAGE_BYTES": 65536, "STALE_MS": 6000 },
+      "vars": { "GRACE_MS": 120000, "MAX_GUESTS": 24, "MAX_MESSAGE_BYTES": 1048576, "STALE_MS": 6000 },
     },
   },
 }

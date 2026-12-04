@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { unstable_readConfig } from 'wrangler'
 import { startLocalRelay, TEST_LIMITS } from '../../../relay/test/local-relay'
+import { MAX_PLAYERS, startMatch } from '../../application/match-setup'
+import { toWire, type HostMessage } from '../../application/party/protocol'
 import { drawRoomCode } from '../../application/party/room-code'
 import { isTransportError, type GuestLink, type HostLink } from '../../application/party/transport'
 import { createWebSocketTransport, type RoomSecrets } from './websocket-transport'
@@ -130,6 +133,25 @@ describe('the WebSocket party transport over the relay', () => {
     await vi.waitFor(() => expect(fromHost).toEqual(['small']))
   })
 
+  it('warns when the relay refuses a message too big to forward', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const code = drawRoomCode()
+      const host = track(await device().host(code))
+      const peers: string[] = []
+      host.onConnect((peer) => peers.push(peer))
+      const guest = track(await device().join(code))
+      await vi.waitFor(() => expect(peers).toHaveLength(1))
+
+      host.send(peers[0]!, 'x'.repeat(TEST_LIMITS.MAX_MESSAGE_BYTES))
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce())
+      guest.send('x'.repeat(TEST_LIMITS.MAX_MESSAGE_BYTES))
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2))
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it("refuses a guest beyond the room's cap, and lets one in once a place is free", async () => {
     const code = drawRoomCode()
     track(await device().host(code))
@@ -257,5 +279,40 @@ describe('the WebSocket party transport over the relay', () => {
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(flaky.sockets).toHaveLength(1)
     track(await device().host(code))
+  })
+})
+
+describe("the relay's message limit", () => {
+  /**
+   * The worst match a party plays, as far as its snapshot goes: the most
+   * players, 100 turns each, three darts a turn (a long Cricket or Killer
+   * night). Every snapshot carries the whole dart log.
+   */
+  const longest = (): HostMessage => {
+    const names = Array.from({ length: MAX_PLAYERS }, (_, i) => `Player number ${i + 1}`)
+    const setup = startMatch({ mode: 'cricket', names, options: {} })
+    const darts = Array.from({ length: MAX_PLAYERS * 100 * 3 }, (_, i) => ({
+      segment: 15 + (i % 6),
+      multiplier: (1 + (i % 3)) as 1 | 2 | 3,
+    }))
+    return {
+      type: 'snapshot',
+      snapshot: {
+        match: { id: crypto.randomUUID(), setup, darts },
+        players: names.map((name) => ({ name, device: 'guest', online: true })),
+        you: 0,
+      },
+    }
+  }
+
+  it('forwards the snapshot of the longest match, with room to spare, in every environment', () => {
+    // The frame the host sends: the party's message as a string inside the relay's envelope.
+    const frame = JSON.stringify({ t: 'send', peer: crypto.randomUUID(), data: JSON.stringify(toWire(longest())) })
+    const bytes = new TextEncoder().encode(frame).byteLength
+    const config = new URL('../../../relay/wrangler.jsonc', import.meta.url).pathname
+    for (const env of [undefined, 'develop']) {
+      const { vars } = unstable_readConfig({ config, env })
+      expect(Number(vars.MAX_MESSAGE_BYTES)).toBeGreaterThan(bytes * 4)
+    }
   })
 })

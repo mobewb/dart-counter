@@ -45,6 +45,9 @@ function memorySecrets(): RoomSecrets {
 const send = <F>(socket: WebSocket, frame: F) =>
   socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(frame))
 
+/** The relay refused a message too big to forward: the other end never gets it, so the party may stall. */
+const warnTooBig = () => console.warn('Party relay: a message was too big to forward and was dropped')
+
 function read<F>(event: MessageEvent): F | undefined {
   try {
     return typeof event.data === 'string' ? (JSON.parse(event.data) as F) : undefined
@@ -180,6 +183,7 @@ export function createWebSocketTransport({
           connected.emit(frame.peer)
         } else if (frame?.t === 'message' && guests.has(frame.peer)) received.emit(frame.peer, JSON.parse(frame.data))
         else if (frame?.t === 'disconnect') forget(frame.peer)
+        else if (frame?.t === 'refused') warnTooBig()
         else if (frame?.t === 'closed') {
           lose(frame.reason === 'stale')
           // Replaced by another connection that took the room back, which is the host now: no reconnecting.
@@ -233,6 +237,7 @@ export function createWebSocketTransport({
       const frame = read<ToGuest>(event)
       if (open && frame?.t === 'message') received.emit(JSON.parse(frame.data))
       else if (frame?.t === 'closed') end()
+      else if (frame?.t === 'refused') warnTooBig()
     })
     socket.addEventListener('close', end)
     const stop = keepAlive(socket, keepalive, end)
