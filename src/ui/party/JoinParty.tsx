@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { guestParty, type GuestParty, type GuestPartyState } from '../../application/party/guest'
 import { leaveJoinedParty, rememberJoinedParty, rejoinName } from '../../application/party/joining'
 import { readRoomCode } from '../../application/party/room-code'
-import type { PartyTransport } from '../../application/party/transport'
+import { isTransportError, type PartyTransport } from '../../application/party/transport'
 import type { MatchRepository } from '../../application/match-repository'
 import type { PartyStore } from '../../application/party/party-store'
 import { useI18n } from '../i18n'
@@ -24,8 +24,16 @@ interface Props {
 type Connection =
   | { status: 'form' }
   | { status: 'connecting' }
-  | { status: 'unreachable' }
+  /** Why it could not join: the room is full, this build has no parties, or the room could not be reached. */
+  | { status: 'failed'; why: 'roomFull' | 'partiesUnavailable' | 'unreachable' }
   | { status: 'connected'; guest: GuestParty }
+
+const failureOf = (error: unknown) =>
+  isTransportError(error, 'roomFull')
+    ? 'roomFull'
+    : isTransportError(error, 'unavailable')
+      ? 'partiesUnavailable'
+      : 'unreachable'
 
 /**
  * A guest's phone: asks for the room code (unless the invite link gave it)
@@ -64,8 +72,8 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
       rememberJoinedParty(joined, store, { code: room, name: as })
       setConnection({ status: 'connected', guest: joined })
       onJoined(room)
-    } catch {
-      setConnection({ status: 'unreachable' })
+    } catch (error) {
+      setConnection({ status: 'failed', why: failureOf(error) })
     }
   }
 
@@ -116,9 +124,9 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
           </p>
         )}
         <NameForm name={name} remembered={remembered} onName={setName} />
-        {connection.status === 'unreachable' && (
+        {connection.status === 'failed' && (
           <p className="hint" role="alert">
-            {t('unreachable')}
+            {t(connection.why)}
           </p>
         )}
         <button className="cta" onClick={() => join()} disabled={connection.status === 'connecting' || !name.trim()}>

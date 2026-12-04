@@ -9,12 +9,14 @@ import './ui/styles.css'
 
 registerServiceWorker()
 
+const partyStore = createLocalPartyStore()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App
       repository={createIndexedDbRepository()}
-      transport={createAppTransport()}
-      partyStore={createLocalPartyStore()}
+      transport={createAppTransport({ store: partyStore })}
+      partyStore={partyStore}
     />
   </StrictMode>,
 )

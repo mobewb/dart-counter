@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p relay",
+    "relay:dev": "wrangler dev --config relay/wrangler.jsonc",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -15,12 +16,12 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "peerjs": "1.5.5",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261202.1",
     "@playwright/test": "1.65.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -30,6 +31,7 @@
     "oxlint": "1.96.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.171.0"
   }
 }

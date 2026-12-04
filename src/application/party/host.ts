@@ -24,6 +24,8 @@ export interface PartyMatchHost {
   getState(): PartyMatchHostState
   /** Calls `listener` after every change; for React's useSyncExternalStore. */
   subscribe(listener: () => void): Unsubscribe
+  /** The party's room is lost for good (see HostLink.onLost): no guest can reach the match any more. */
+  onLost(listener: () => void): Unsubscribe
   /** The admin enters a dart, for whichever side is up. */
   throwDart(dart: Dart): void
   /** The admin takes back the last dart, across turns too. */
@@ -164,6 +166,7 @@ export function hostPartyMatch(
   return {
     getState: () => state,
     subscribe: listeners.subscribe,
+    onLost: link.onLost,
     throwDart: (dart) => play(throwDart(match, dart)),
     undo: () => play(undoDart(match)),
     removePlayer(player) {

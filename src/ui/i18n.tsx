@@ -191,7 +191,9 @@ const dict = {
     nameTaken: 'This name is already taken in the party. Choose another one.',
     join: 'Join',
     joining: 'Joining…',
-    unreachable: "Couldn't reach the host. Join the same Wi-Fi as the host, or ask them to enter your darts.",
+    unreachable: "Couldn't connect to the party. Check your internet connection, or ask the admin to enter your darts.",
+    roomFull: 'This party has as many phones as it takes. Ask the admin to enter your darts.',
+    partiesUnavailable: "Parties aren't available in this version of the app: it has no party server.",
     waitingForHost: 'Waiting for host…',
     offlinePlayers: 'Offline: {names}',
     badCode: 'A room code has 6 letters and digits.',
@@ -202,6 +204,7 @@ const dict = {
     leaveParty: 'Leave',
     openingRoom: 'Opening the party…',
     roomFailed: "Couldn't open the party. Check the internet connection.",
+    roomLost: "The party's room was lost: guests can't reach it any more. Try again to open it under a new code.",
     retry: 'Try again',
     rememberedNames: 'Names used on this phone',
     partyFull: 'The party has 8 players: the most a match takes.',
@@ -421,7 +424,11 @@ const dict = {
     join: 'Rejoindre',
     joining: 'Connexion…',
     unreachable:
-      "Impossible de joindre l'hôte. Connectez-vous au même Wi-Fi que l'hôte, ou demandez-lui de saisir vos fléchettes.",
+      "Connexion à la partie impossible. Vérifiez votre connexion internet, ou demandez à l'admin de saisir vos fléchettes.",
+    roomFull:
+      "Cette partie a déjà autant de téléphones qu'elle peut en accueillir. Demandez à l'admin de saisir vos fléchettes.",
+    partiesUnavailable:
+      "Les parties ne sont pas disponibles dans cette version de l'app : elle n'a pas de serveur de partie.",
     waitingForHost: "En attente de l'hôte…",
     offlinePlayers: 'Hors ligne : {names}',
     badCode: 'Un code de partie compte 6 lettres et chiffres.',
@@ -432,6 +439,8 @@ const dict = {
     leaveParty: 'Quitter',
     openingRoom: 'Ouverture de la partie…',
     roomFailed: "Impossible d'ouvrir la partie. Vérifiez la connexion internet.",
+    roomLost:
+      'La salle de la partie a été perdue : les invités ne peuvent plus la rejoindre. Réessayez pour la rouvrir sous un nouveau code.',
     retry: 'Réessayer',
     rememberedNames: 'Noms utilisés sur ce téléphone',
     partyFull: 'La partie compte 8 joueurs : le maximum pour un match.',

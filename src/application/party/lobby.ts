@@ -22,6 +22,8 @@ export interface PartyLobby {
   getState(): HostLobbyState
   /** Calls `listener` after every change; for React's useSyncExternalStore. */
   subscribe(listener: () => void): Unsubscribe
+  /** The party's room is lost for good (see HostLink.onLost): no guest can reach the lobby any more. */
+  onLost(listener: () => void): Unsubscribe
   /** Adds a player with no device; false if the name is taken. */
   addPlayer(name: string): boolean
   /** Removes a player; a guest's phone is dropped. */
@@ -209,6 +211,7 @@ export function hostLobby(
 
   return {
     getState: () => state,
+    onLost: link.onLost,
     subscribe: listeners.subscribe,
     addPlayer(name) {
       if (name.trim() === '' || taken(name) || seats.length >= MAX_PLAYERS) return false

@@ -20,7 +20,7 @@ import {
 } from '../../application/party/lobby'
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
-import type { PartyTransport } from '../../application/party/transport'
+import { isTransportError, type PartyTransport } from '../../application/party/transport'
 import { useI18n } from '../i18n'
 import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
@@ -28,12 +28,15 @@ import { useWakeLock } from '../wake-lock'
 import { playerStatus } from './player-status'
 import { QrCode } from './QrCode'
 
-type Opening = { status: 'opening' } | { status: 'failed' } | { status: 'open'; lobby: PartyLobby }
+/** Why there is no lobby: its room could not be opened, this build has no parties, or the room was lost once open. */
+type Failure = 'roomFailed' | 'partiesUnavailable' | 'roomLost'
+type Opening = { status: 'opening' } | { status: 'failed'; why: Failure } | { status: 'open'; lobby: PartyLobby }
 
 /**
  * Opens a room under a fresh code and runs its lobby, until the screen goes;
  * after a reload, the same room again, with its players. Or runs the lobby
- * the party came back to.
+ * the party came back to. A lobby whose room is lost fails; trying again
+ * opens a fresh room.
  */
 function useLobby(
   transport: PartyTransport,
@@ -49,7 +52,7 @@ function useLobby(
   const firstAdmin = useRef(admin)
   useEffect(() => {
     // The party's own lobby, after a match: the app closes it when the party ends.
-    if (reopened) return
+    if (reopened && attempt === 0) return
     let active = true
     let lobby: PartyLobby | undefined
     setOpening({ status: 'opening' })
@@ -59,12 +62,21 @@ function useLobby(
         lobby = hostedLobby(link, store, { admin: firstAdmin.current, restore })
         setOpening({ status: 'open', lobby })
       })
-      .catch(() => active && setOpening({ status: 'failed' }))
+      .catch(
+        (error: unknown) =>
+          active &&
+          setOpening({
+            status: 'failed',
+            why: isTransportError(error, 'unavailable') ? 'partiesUnavailable' : 'roomFailed',
+          }),
+      )
     return () => {
       active = false
       lobby?.close()
     }
   }, [transport, store, attempt, reopened])
+  const open = opening.status === 'open' ? opening.lobby : undefined
+  useEffect(() => open?.onLost(() => setOpening({ status: 'failed', why: 'roomLost' })), [open])
   return [opening, () => setAttempt((n) => n + 1)]
 }
 
@@ -126,10 +138,12 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
       )}
       {opening.status === 'failed' && (
         <section className="card" role="alert">
-          <p>{t('roomFailed')}</p>
-          <button className="draw-btn" onClick={retry}>
-            {t('retry')}
-          </button>
+          <p>{t(opening.why)}</p>
+          {opening.why !== 'partiesUnavailable' && (
+            <button className="draw-btn" onClick={retry}>
+              {t('retry')}
+            </button>
+          )}
         </section>
       )}
       {opening.status === 'open' && (

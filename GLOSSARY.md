@@ -37,9 +37,11 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Host** | The admin's phone in a party. It owns the config and the dart log, runs the rules, saves the match and sends every change to the guests. | Host / Hôte |
 | **Guest** | A phone that joined a party, bound to one player. It sends intents (join, throw a dart, undo a dart of its side's turn in progress) that the host accepts or rejects; it never changes the match itself. | Guest / Invité |
 | **Spectator** | A phone that joined after the player list was locked: it follows the match read-only and saves nothing to its history. | Spectator / Spectateur |
+| **Relay** | Our server that every phone of a party connects to. It passes messages between the host and its guests and holds the room code for the host; it never reads or runs the match. Avoid: broker, peer, game server. | — |
 | **Room code** | The 6-character code (no 0/O, 1/I/L) a guest uses to find the host's party, by QR code, link or typing it. | Room code / Code de la partie |
+| **Room secret** | What the relay gives the host when it opens a room, and the proof that the room code is the host's: with it, the host takes the same code back after a reload or a dropped connection, while the room waits for it. Only the host has it; guests never see it. Avoid: password, room token. | — |
 | **Player token** | A random id each phone keeps for parties. Joining again with it (a reload, the link opened again) gives a guest back the same player; only the host sees it. | — |
-| **Offline** | A guest whose phone lost its connection to the host. Its player stays in the match; the admin can enter their darts until the phone is back. | Offline / Hors ligne |
+| **Offline** | A guest whose phone lost its connection to the party. Its player stays in the match; the admin can enter their darts until the phone is back. | Offline / Hors ligne |
 | **Waiting for host** | What a guest's phone shows while the host is unreachable (e.g. reloading): no darts can be entered, and it carries on once the host is back. | Waiting for host… / En attente de l'hôte… |
 | **Admin** | The person running the party on the host. Beyond a guest, they undo any dart, enter darts for any player, remove a player, end the match and end the party. | — |
 | **Lobby** | The party before a match, and again after one for a rematch: guests join (8 players at most), the admin arranges the players and starts the match. | Lobby / Salon |

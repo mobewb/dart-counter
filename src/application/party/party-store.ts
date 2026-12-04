@@ -34,7 +34,15 @@ export interface PartyStore {
   /** The party this phone hosts; undefined if none, or unreadable. */
   hosted(): HostedParty | undefined
   saveHosted(party: HostedParty): void
+  /** Forgets the hosted party, with its room secret. */
   clearHosted(): void
+  /**
+   * The secret the relay gave this phone for the room `code` it hosts: after
+   * a reload, it takes the room back under the same code with it. Kept with
+   * the hosted party; one room at a time.
+   */
+  roomSecret(code: string): string | undefined
+  saveRoomSecret(code: string, secret: string): void
   joined(): JoinedParty | undefined
   saveJoined(party: JoinedParty): void
   clearJoined(): void

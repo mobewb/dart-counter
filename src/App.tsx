@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Match } from './application/match'
+import type { Dart } from './domain'
 import { leaveMatch, newCurrentMatch, resumeMatch, saveProgress } from './application/match-persistence'
 import type { CurrentMatch, MatchRepository } from './application/match-repository'
 import { rematch as dealRematch } from './application/match-setup'
@@ -46,9 +47,14 @@ export function App({ repository, transport, partyStore }: Props) {
     setTypedRoom(null)
     go({ screen: 'home' })
   }
-  const hosted = useHostedParty(repository, partyStore)
-  const { resume } = hosted
   const [current, setCurrent] = useState<CurrentMatch | null>(null)
+  // A party whose room is lost goes on as a match on this phone alone, from where it was.
+  const aloneFrom = useCallback(
+    (darts: readonly Dart[]) => setCurrent((match) => match && { ...match, darts: [...darts] }),
+    [],
+  )
+  const hosted = useHostedParty(repository, partyStore, aloneFrom)
+  const { resume } = hosted
   const [resuming, setResuming] = useState(true)
   const [showHistory, setShowHistory] = useState(false)
   const [last, setLast] = useState<MatchSetup | undefined>(() => loadLastSetup())

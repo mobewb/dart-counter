@@ -244,26 +244,26 @@ Everything is stored on the device, in the browser; nothing is sent anywhere, ex
 
 Play one match across several phones: each player follows the match and enters their own darts on their own phone. Single-device play is unchanged.
 
-- **Needs internet.** A party links phones directly (WebRTC), introduced by the free PeerJS broker. Solo play stays fully offline; the party code is only downloaded when a party is hosted or joined.
+- **Needs internet.** Every phone of a party connects to our relay (a small Cloudflare Worker), which forwards messages between the host and its guests; it never runs the match. Phones don't need to share a network: a guest on 4G joins a host on Wi-Fi. Solo play stays fully offline and never contacts the relay. Parties work on the GitHub Pages deploys only: the GitLab Pages build has no relay.
 - **Host.** The admin's phone hosts the party for its whole length. It owns the config and the dart log, runs the rules and saves the match after every dart, as in solo play. Guests send intents (join, throw a dart, undo a dart of their side's turn in progress) and the host accepts or rejects each one.
 - **Room code and invite.** The host gets a 6-character room code (no 0/O, 1/I/L). Guests join by scanning a QR code, opening the shared link (`…/#/join/<CODE>`) or typing the code.
 - **Lobby.** Guests add themselves under a unique name, up to 8 players (a guest beyond that is told the party is full); the admin can add players without a phone and link them to a guest later (a guest cannot take such a player by typing their name). The admin's own player counts too: with 8 players, "I'm playing" cannot be turned on. The player list locks when the match starts; later arrivals follow it read-only as spectators.
 - **Playing.** A guest enters darts only for their own side on its turn, and undoes only their side's darts of the turn in progress; once a turn is over, only the admin can undo it. The admin can enter darts for any player and undo any dart, across turns. Under "Manage the party" they see who is online, remove a guest's phone (the player stays in the match and the admin enters their darts; the phone shows "You were removed from the party"; removed from the lobby, the player leaves the list; a phone removed while offline is told once it is back, and a removed phone stays out for the rest of the party) and end the match. Ending the match, or a rematch from the winner screen, takes every phone back to the lobby, where spectators and new guests can join. Ending the party disconnects every guest, who sees "Party ended", and frees the room code. A guest's phone vibrates and shows "Your turn" as its turn starts. The caller and sounds play on the host; each guest can turn them on for their own phone, which remembers the choice.
 - **Disconnections.** A guest reloading or losing the connection rejoins its player, whether it opened an invite link or typed the code; while offline, the admin can enter its darts. If the host is unreachable, guests show "Waiting for host…" and can't enter darts, then carry on once it is back. A reloaded host takes its lobby or match back under the same room code, so the QR code and links keep working; a phone the admin removed stays out. The host keeps its screen awake while the party runs.
-- **Connection failures.** Without a TURN relay, some networks can't connect (typically a phone on 4G joining a host on Wi-Fi). A guest that can't reach the host within about 10 seconds is asked to join the host's Wi-Fi.
+- **Connection failures.** A guest that can't reach the party within about 10 seconds is asked to check their internet connection, or to ask the admin to enter their darts. A host whose connection drops reconnects to the relay on its own and takes its room back; its guests rejoin.
 - **History.** The host and every guest phone save the finished match to their own history, so stats and achievements work on each phone. Spectators save nothing.
 - **Versions.** A guest running a different version of the app is asked to update before joining.
 
-See [ADR-007](docs/adr/007-multiplayer-host-authoritative-over-webrtc.md) for the design.
+See [ADR-007](docs/adr/007-multiplayer-host-authoritative-over-webrtc.md) for the party design and [ADR-008](docs/adr/008-party-relay-on-cloudflare.md) for the relay.
 
 ## 17. Technical overview
 
 | Area | Details |
 | --- | --- |
 | Stack | React 19, TypeScript, Vite, Vitest, Playwright (browser tests), oxlint and oxfmt (lint and formatting) |
-| Dependencies | `react` and `react-dom` at runtime, plus `peerjs` for party mode, loaded on demand |
-| Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings, easter eggs found, and for parties: the player token, names used, a guest's sound choice, and the party hosted or joined, to pick it up after a reload); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
-| Backend | None — fully static front-end; party mode uses the public PeerJS broker and Google STUN server to link phones |
+| Dependencies | `react` and `react-dom` at runtime, plus `qrcode-generator` for party invites, loaded on demand; `wrangler` (dev) runs and deploys the relay |
+| Persistence | IndexedDB (match in progress, match history) and `localStorage` (language, last setup, sound settings, easter eggs found, and for parties: the player token, names used, a guest's sound choice, and the party hosted or joined, to pick it up after a reload, with the hosted room's secret, `dart-counter:hosted-room-secret`, to take its room code back); see [ADR-004](docs/adr/004-indexeddb-match-repository.md) |
+| Backend | A static front-end, plus one small server for party mode: the relay, a Cloudflare Worker (`relay/`) with one Durable Object per room, which only forwards messages between a party's phones (ADR-008). Run it locally with `npm run relay:dev` (`ws://localhost:8787`) |
 
 ### Architecture
 
@@ -292,8 +292,8 @@ src/
 │   └── caller.ts              What a darts caller can announce, and its mood
 ├── infrastructure/          Adapters to the browser
 │   ├── indexeddb-repository.ts   MatchRepository on IndexedDB
-│   ├── party/                    Party transports: PeerJS (phones), in-memory and BroadcastChannel (tests); the party store on localStorage
-│   ├── preferences.ts            Language, last setup, sound settings, easter eggs and party data (token, names, sound, hosted and joined party) in localStorage
+│   ├── party/                    Party transports: WebSocket to the relay (phones), in-memory and BroadcastChannel (tests); the party store on localStorage
+│   ├── preferences.ts            Language, last setup, sound settings, easter eggs and party data (token, names, sound, hosted and joined party, room secret) in localStorage
 │   └── persistent-storage.ts     Asks the browser not to evict our data
 └── ui/                      React
     ├── registry.ts            One view per game mode, history chips per rule family
@@ -312,6 +312,11 @@ src/
     ├── wake-lock.ts           Keeps the screen awake (X01, the party's host)
     ├── party/                 Party screens: host lobby, join, host and guest match screens, QR code, the hosted party's hook, player status
     ├── Dartboard.tsx, Keypad.tsx, dartLabel.ts, i18n.tsx, styles.css
+relay/                       The party relay: a Cloudflare Worker (ADR-008)
+├── src/index.ts               The Worker and its Room Durable Object, one per room code: forwards messages, frees the code after a grace period
+├── src/wire.ts                The wire format shared with the app's WebSocket adapter
+├── test/local-relay.ts        Runs the Worker locally for the tests
+└── wrangler.jsonc             Worker config, with a `develop` environment
 ```
 
 Design notes:
@@ -327,10 +332,11 @@ Design notes:
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the dev server |
+| `npm run relay:dev` | Run the party relay locally (`ws://localhost:8787`), for parties against the dev server |
 | `npm run build` | Type-check and build for production |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Type-check only |
 | `npm test` | Run the unit tests |
 | `npm run test:e2e` | Run the browser tests (Playwright) on the device matrix, against the production preview build |
 
-CI/CD: the app is type-checked, tested and built on every push; the `e2e` job of `.github/workflows/checks.yml` runs the browser tests and uploads their screenshots. **GitHub Pages** (`.github/workflows/pages.yml`) deploys `main` at the site root and `develop` under `/develop/`, each with its own storage. **GitLab Pages** (`.gitlab-ci.yml`) deploys the default branch.
+CI/CD: the app is type-checked, tested and built on every push; the `e2e` job of `.github/workflows/checks.yml` runs the browser tests and uploads their screenshots. **GitHub Pages** (`.github/workflows/pages.yml`) deploys `main` at the site root and `develop` under `/develop/`, each with its own storage. **GitLab Pages** (`.gitlab-ci.yml`) deploys the default branch, without a relay URL, so parties work only on the GitHub Pages deploys. **The party relay** (`.github/workflows/relay.yml`) is deployed with wrangler: `main` to `dart-counter-relay`, `develop` to `dart-counter-relay-develop`.

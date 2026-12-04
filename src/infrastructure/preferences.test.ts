@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
 import type { HostedParty } from '../application/party/party-store'
+import { createLocalPartyStore } from './party/local-party-store'
 import {
   clearHostedParty,
   clearJoinedParty,
@@ -151,6 +152,21 @@ describe('party preferences', () => {
     clearHostedParty(store)
     expect(loadHostedParty(store)).toBeUndefined()
     expect(loadHostedParty(failingStore)).toBeUndefined()
+  })
+
+  it('keeps the secret of the room this phone hosts with its party, until the party ends', () => {
+    const phone = memoryStore()
+    const before = createLocalPartyStore(phone)
+    expect(before.roomSecret('ABC234')).toBeUndefined()
+    before.saveRoomSecret('ABC234', 's1')
+    before.saveRoomSecret('ABC234', 's2')
+
+    const reloaded = createLocalPartyStore(phone)
+    expect(reloaded.roomSecret('ABC234')).toBe('s2')
+    expect(reloaded.roomSecret('XYZ789')).toBeUndefined()
+    reloaded.clearHosted()
+    expect(reloaded.roomSecret('ABC234')).toBeUndefined()
+    expect(createLocalPartyStore(failingStore).roomSecret('ABC234')).toBeUndefined()
   })
 
   it('reads a hosted party saved before removed phones were kept as having none', () => {

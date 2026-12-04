@@ -163,7 +163,14 @@ test.describe('reconnecting to a party', () => {
     const lost = await network.phone()
     await joinParty(lost, 'ZZZZZZ', 'Ann')
     await expect(lost.getByRole('alert')).toHaveText(
-      "Couldn't reach the host. Join the same Wi-Fi as the host, or ask them to enter your darts.",
+      "Couldn't connect to the party. Check your internet connection, or ask the admin to enter your darts.",
+    )
+    const perdu = await network.phone({ locale: 'fr-FR' })
+    await perdu.goto('/#/join/ZZZZZZ')
+    await perdu.getByRole('textbox', { name: 'Votre nom' }).fill('Ann')
+    await perdu.getByRole('button', { name: 'Rejoindre', exact: true }).click()
+    await expect(perdu.getByRole('alert')).toHaveText(
+      "Connexion à la partie impossible. Vérifiez votre connexion internet, ou demandez à l'admin de saisir vos fléchettes.",
     )
   })
 

@@ -7,11 +7,13 @@ import {
   loadJoinedParty,
   loadPartyNames,
   loadPartySound,
+  loadRoomSecret,
   partyToken,
   rememberPartyName,
   saveHostedParty,
   saveJoinedParty,
   savePartySound,
+  saveRoomSecret,
   type KeyValueStore,
 } from '../preferences'
 
@@ -26,6 +28,8 @@ export function createLocalPartyStore(store: KeyValueStore | undefined = default
     hosted: () => loadHostedParty(store),
     saveHosted: (party) => saveHostedParty(party, store),
     clearHosted: () => clearHostedParty(store),
+    roomSecret: (code) => loadRoomSecret(code, store),
+    saveRoomSecret: (code, secret) => saveRoomSecret(code, secret, store),
     joined: () => loadJoinedParty(store),
     saveJoined: (party) => saveJoinedParty(party, store),
     clearJoined: () => clearJoinedParty(store),

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { Dart } from '../../domain'
 import type { CurrentMatch, MatchRepository } from '../../application/match-repository'
 import {
   backToLobby,
@@ -13,15 +14,31 @@ import type { PartyStart, Reopened } from './HostLobby'
 /**
  * The party this phone hosts, through its screens: the lobby, the match, the
  * lobby again after it, until the admin ends it. What a reload needs is kept
- * in `store` (see application/party/hosting).
+ * in `store` (see application/party/hosting). If the party's room is lost
+ * mid-match, the match goes on, on this phone alone, from its `darts`.
  */
-export function useHostedParty(repository: MatchRepository, store: PartyStore) {
+export function useHostedParty(
+  repository: MatchRepository,
+  store: PartyStore,
+  aloneFrom: (darts: readonly Dart[]) => void,
+) {
   // Back to the lobby this phone hosted before a reload.
   const [hosting, setHosting] = useState(() => hostsSavedLobby(store))
   /** The party's match, once started. */
   const [match, setMatch] = useState<HostedMatch | null>(null)
   /** The party's lobby, back after a match. */
   const [reopened, setReopened] = useState<Reopened | null>(null)
+
+  // The room is lost for good: no guest can reach the match any more, so it goes on as on a single device.
+  useEffect(
+    () =>
+      match?.party.onLost(() => {
+        aloneFrom(match.party.getState().match.darts)
+        match.party.close()
+        setMatch(null)
+      }),
+    [match, aloneFrom],
+  )
 
   return {
     /** The lobby is on screen. */
