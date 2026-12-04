@@ -35,7 +35,7 @@ The findings below were **not** applied. Each has the reason.
 
 | Finding | Where | Why it is not applied here |
 | --- | --- | --- |
-| Show a reloaded host's match before the party room reopens | `src/App.tsx:63-80` | Today the screen stays blank until PeerJS registers, which can take up to 10 s or more. The fix swaps the solo screen for the host screen mid-match, and darts entered in between must reach the host. That is a behaviour change that needs its own design and e2e coverage. |
+| Show a reloaded host's match before the party room reopens | `src/App.tsx:63-80` | Today the screen stays blank until the room reopens on the relay, which can take up to 10 s or more. The fix swaps the solo screen for the host screen mid-match, and darts entered in between must reach the host. That is a behaviour change that needs its own design and e2e coverage. |
 | Remove Setup's effect that resets the drawn starter | `src/ui/Setup.tsx:124-126` | `pickSides` already falls back to side 0 when rendering, but without the effect a stored draw comes back when the sides grow again. That is a visible change, small as it is. |
 | Derive the lobby's "I'm playing" toggle from the lobby state | `src/ui/party/HostLobby.tsx:94-99, 271-282` | A refused `nameTaken` keeps the toggle on today so the name can be edited; a derived toggle would switch it off. |
 | Remount `TargetsStrip` per spin (`key={spin}`) instead of resetting its state in an effect | `src/ui/modes/cricket/TargetsStrip.tsx:35-49` | Remounting regenerates the reels and restarts their CSS animations. The roulette needs checking by eye, which unit tests do not do. |

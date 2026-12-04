@@ -1,6 +1,6 @@
 # ADR-007: Multiplayer: host-authoritative over WebRTC; guests send intents
 
-- Status: Accepted
+- Status: Accepted; transport partly superseded by [ADR-008](008-party-relay-on-cloudflare.md) (a relay of our own replaces WebRTC through PeerJS; the host-authoritative design, intents, snapshots and the transport port still hold)
 - Date: 2026-12-01
 
 ## Context

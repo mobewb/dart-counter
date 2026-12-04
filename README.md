@@ -39,7 +39,7 @@ Then open the URL that Vite prints. To play a party locally, also run the relay 
 
 ## Tech stack
 
-React 19, TypeScript, Vite, Vitest and Playwright. The runtime dependencies are `react`, `react-dom` and `peerjs` (party mode only, loaded on demand).
+React 19, TypeScript, Vite, Vitest and Playwright. The runtime dependencies are `react`, `react-dom` and `qrcode-generator` (loaded on demand for party invites). The party relay is a Cloudflare Worker (`relay/`), developed and deployed with wrangler.
 
 ## Architecture
 
@@ -59,6 +59,7 @@ Key ideas:
 - **One contract per game mode:** adding a mode means implementing `GameMode`, one application mode module and one view.
 - **Teams are sides:** the rules score sides, where a side is one player or a team.
 - **Parties are host-authoritative:** the admin's phone owns the dart log; guests send intents and replay the snapshots it sends back.
+- **The relay only forwards:** every phone of a party holds a WebSocket to our relay, which passes messages between the host and its guests and never runs the match (ADR-008).
 
 Further reading:
 
@@ -82,7 +83,7 @@ The formatter covers the code and config files; Markdown, CSS and HTML are left 
 ## Deployment
 
 - **GitHub Pages** (`.github/workflows/pages.yml`): `main` is served at the site root and `develop` under `/develop/`, each with its own storage.
-- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch. It is built without a relay URL, so party mode there only works against a local relay.
+- **GitLab Pages** (`.gitlab-ci.yml`): deploys the default branch. It is built without a relay URL, so parties only work on the GitHub Pages deploys (see ADR-008); solo play works on both.
 - **Party relay** (`.github/workflows/relay.yml`): wrangler deploys the Worker of `relay/` on every push, `main` to the `dart-counter-relay` Worker and `develop` to `dart-counter-relay-develop` (the `develop` env of `relay/wrangler.jsonc`). The Pages builds point at the matching relay: `wss://dart-counter-relay.<subdomain>.workers.dev` and `wss://dart-counter-relay-develop.<subdomain>.workers.dev`.
 
 ### Party relay settings
