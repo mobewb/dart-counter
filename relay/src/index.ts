@@ -7,6 +7,7 @@ import { CLOSE, PING, PONG, ROOM_CODE, type ToGuest, type ToHost } from './wire'
  * without reading the party's messages. See wire.ts for the format.
  */
 
+/** The vars are numbers in wrangler.jsonc (and in the tests' overrides), and reach the Worker as numbers. */
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>
   /** How long, in ms, a room waits for its dropped host to come back with the room secret. */
@@ -59,7 +60,7 @@ export class Room extends DurableObject<Env> {
     const live = await this.host()
     const goneAt = await this.ctx.storage.get<number>('goneAt')
     const held =
-      secret !== undefined && (live !== undefined || (goneAt !== undefined && Date.now() < goneAt + this.grace))
+      secret !== undefined && (live !== undefined || (goneAt !== undefined && Date.now() < goneAt + this.env.GRACE_MS))
     if (held && presented !== secret) return refuse(socket, 'roomTaken')
     if (live) close(live, 'replaced')
     // The guests of a host it replaces come back to the new one, which then hears them connect.
@@ -127,7 +128,7 @@ export class Room extends DurableObject<Env> {
   override async alarm() {
     await this.closeStale()
     const goneAt = await this.ctx.storage.get<number>('goneAt')
-    if (goneAt !== undefined && Date.now() >= goneAt + this.grace) await this.ctx.storage.deleteAll()
+    if (goneAt !== undefined && Date.now() >= goneAt + this.env.GRACE_MS) await this.ctx.storage.deleteAll()
     await this.schedule()
   }
 
@@ -148,7 +149,7 @@ export class Room extends DurableObject<Env> {
       const from = attachment(socket)
       if (from.gone) continue
       const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0
-      if (now - Math.max(from.since, pinged) <= this.stale) continue
+      if (now - Math.max(from.since, pinged) <= this.env.STALE_MS) continue
       close(socket, 'stale')
       await this.left(from)
     }
@@ -158,7 +159,11 @@ export class Room extends DurableObject<Env> {
   private async schedule() {
     const connected = this.ctx.getWebSockets().some((socket) => !attachment(socket).gone)
     const goneAt = await this.ctx.storage.get<number>('goneAt')
-    const next = connected ? Date.now() + this.stale / 2 : goneAt !== undefined ? goneAt + this.grace : undefined
+    const next = connected
+      ? Date.now() + this.env.STALE_MS / 2
+      : goneAt !== undefined
+        ? goneAt + this.env.GRACE_MS
+        : undefined
     if (next === undefined) await this.ctx.storage.deleteAlarm()
     else await this.ctx.storage.setAlarm(next)
   }
@@ -178,14 +183,6 @@ export class Room extends DurableObject<Env> {
     close(host, 'roomClosed')
     await this.ctx.storage.deleteAll()
     await this.ctx.storage.deleteAlarm()
-  }
-
-  private get grace() {
-    return Number(this.env.GRACE_MS)
-  }
-
-  private get stale() {
-    return Number(this.env.STALE_MS)
   }
 
   /** The room's current host connection, if it has one. */
