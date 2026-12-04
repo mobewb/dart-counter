@@ -10,7 +10,7 @@ A mobile-first dart scoring web app. Pick a game, enter the players, and tap the
 - **English and French**
 - **Works offline** and can be installed on a phone's home screen (party mode needs internet; solo play does not)
 - **Party mode:** each player enters their own darts on their own phone, joining the admin's phone by QR code or room code
-- **No backend:** all data stays in the browser (IndexedDB and `localStorage`); a party's phones talk through a small relay of our own (a Cloudflare Worker, `relay/`), which only forwards their messages
+- **Your data stays on your device:** matches, history and preferences live in the browser (IndexedDB and `localStorage`), with no account. The one server is the party relay (a Cloudflare Worker, `relay/`, see ADR-008), which only forwards a party's messages between phones and keeps none of them
 
 See [FEATURES.md](FEATURES.md) for the full rules and features of each mode.
 
