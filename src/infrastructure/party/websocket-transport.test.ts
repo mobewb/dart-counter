@@ -282,6 +282,38 @@ describe('the WebSocket party transport over the relay', () => {
   })
 })
 
+describe('a relay that cannot be reached', () => {
+  it('fails a guest as unreachable when nothing listens at its URL', async () => {
+    const dead = createWebSocketTransport({ url: 'ws://127.0.0.1:9', timeout: 5_000 })
+    await expect(dead.join(drawRoomCode())).rejects.toSatisfy(isFailure('unreachable'))
+  })
+
+  it('fails a guest as unreachable once the timeout is over, when the relay never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      /** A connection that never opens, as to a host that swallows packets. */
+      const silent = () =>
+        Object.assign(new EventTarget(), {
+          readyState: WebSocket.CONNECTING,
+          close() {},
+          send() {},
+        }) as unknown as WebSocket
+      const dead = createWebSocketTransport({ url: 'wss://relay.invalid', timeout: 10_000, socket: silent })
+      let outcome: unknown
+      void dead.join(drawRoomCode()).then(
+        (link) => (outcome = link),
+        (error: unknown) => (outcome = error),
+      )
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(outcome).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(outcome).toSatisfy(isFailure('unreachable'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe("the relay's message limit", () => {
   /**
    * The worst match a party plays, as far as its snapshot goes: the most
