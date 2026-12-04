@@ -35,9 +35,9 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.settings.outputs.ready == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.settings.outputs.ready == 'true'
         with:
           node-version: 24
@@ -47,6 +47,9 @@ jobs:
       - name: Deploy
         if: steps.settings.outputs.ready == 'true'
         # The top-level config is prod; develop deploys its own env.
-        env:
-          TARGET: ${{ github.ref_name == 'main' && '' || 'develop' }}
-        run: npx wrangler deploy --config relay/wrangler.jsonc --env="$TARGET"
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            npx wrangler deploy --config relay/wrangler.jsonc
+          else
+            npx wrangler deploy --config relay/wrangler.jsonc --env develop
+          fi
