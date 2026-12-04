@@ -39,6 +39,7 @@ The ubiquitous language of Dart Counter. Code, docs and commits use these terms;
 | **Spectator** | A phone that joined after the player list was locked: it follows the match read-only and saves nothing to its history. | Spectator / Spectateur |
 | **Relay** | Our server that every phone of a party connects to. It passes messages between the host and its guests and holds the room code for the host; it never reads or runs the match. Avoid: broker, peer, game server. | — |
 | **Room code** | The 6-character code (no 0/O, 1/I/L) a guest uses to find the host's party, by QR code, link or typing it. | Room code / Code de la partie |
+| **Room secret** | What the relay gives the host when it opens a room, and the proof that the room code is the host's: with it, the host takes the same code back after a reload or a dropped connection, while the room waits for it. Only the host has it; guests never see it. Avoid: password, room token. | — |
 | **Player token** | A random id each phone keeps for parties. Joining again with it (a reload, the link opened again) gives a guest back the same player; only the host sees it. | — |
 | **Offline** | A guest whose phone lost its connection to the party. Its player stays in the match; the admin can enter their darts until the phone is back. | Offline / Hors ligne |
 | **Waiting for host** | What a guest's phone shows while the host is unreachable (e.g. reloading): no darts can be entered, and it carries on once the host is back. | Waiting for host… / En attente de l'hôte… |
