@@ -114,7 +114,7 @@ export function createWebSocketTransport({
   keepalive = 2_000,
   socket: openSocket = (url) => new WebSocket(url),
 }: Options): PartyTransport {
-  /** Opens the room `code` on the relay, taking it back with its secret if asked; keeps the fresh secret. */
+  /** Opens the room `code` on the relay, taking it back with its secret if asked; keeps the secret the relay gives. */
   async function openRoom(code: string, reclaim: boolean): Promise<WebSocket> {
     const secret = reclaim ? secrets.get(code) : undefined
     const query = secret === undefined ? '' : `?secret=${encodeURIComponent(secret)}`

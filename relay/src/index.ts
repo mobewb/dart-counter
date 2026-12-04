@@ -66,8 +66,9 @@ export class Room extends DurableObject<Env> {
     this.guests().forEach((guest) => close(guest, CLOSE.hostGone, 'hostGone'))
 
     const id = crypto.randomUUID()
-    // A fresh secret each time: the previous one has been shown, in a URL, once already.
-    const fresh = crypto.randomUUID()
+    // A room taken back keeps its secret: if the host never hears `opened`, as on a network that drops it,
+    // the secret it holds still takes the room back next time. Only a fresh room gets a new one.
+    const fresh = held ? secret : crypto.randomUUID()
     await this.ctx.storage.put({ secret: fresh, host: id })
     await this.ctx.storage.delete('goneAt')
     this.ctx.acceptWebSocket(socket, ['host'])

@@ -197,6 +197,33 @@ describe('the WebSocket party transport over the relay', () => {
     await vi.waitFor(() => expect(heard).toEqual(['welcome back']))
   })
 
+  it('takes its room back after a reload even when the answer to an earlier try was lost', async () => {
+    const code = drawRoomCode()
+    const secrets = storedSecrets()
+    track(await device(secrets).host(code))
+
+    /** The reloaded page's first connection never hears that the room opened, as on a network that drops it. */
+    let lose = true
+    const socket = (url: string) => {
+      const next = track(new WebSocket(url))
+      if (!lose) return next
+      lose = false
+      const listen = next.addEventListener.bind(next)
+      next.addEventListener = ((type: string, listener: EventListener, options?: AddEventListenerOptions) =>
+        listen(
+          type,
+          (event: Event) => !String((event as MessageEvent).data).includes('"opened"') && listener(event),
+          options,
+        )) as WebSocket['addEventListener']
+      return next
+    }
+    const reloaded = createWebSocketTransport({ url: relay.url, timeout: 300, secrets, keepalive: 50, socket })
+    await expect(reloaded.host(code, { reclaim: true })).rejects.toSatisfy(isFailure('unreachable'))
+
+    const host = track(await reloaded.host(code, { reclaim: true }))
+    expect(host.code).toBe(code)
+  })
+
   it('stops reconnecting once the host closed the room', async () => {
     const code = drawRoomCode()
     const flaky = flakyDevice()
