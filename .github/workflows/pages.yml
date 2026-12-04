@@ -1,7 +1,10 @@
 name: Deploy to GitHub Pages
 
 # One Pages site per repository: main is served at the root and develop
-# under /develop/, so a push to either branch rebuilds both.
+# under /develop/, so a push to either branch rebuilds both. Each build
+# points at its own party relay (see relay.yml), built from the
+# CLOUDFLARE_WORKERS_SUBDOMAIN variable; without it, the build has no relay
+# and its party screens say parties are unavailable.
 on:
   push:
     branches: [main, develop]
@@ -35,18 +38,25 @@ jobs:
           cache-dependency-path: '*/package-lock.json'
       - name: Build main
         working-directory: main
+        env:
+          SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
         run: |
           npm ci
           npm run typecheck
           npm test
+          if [ -n "$SUBDOMAIN" ]; then export VITE_RELAY_URL="wss://dart-counter-relay.$SUBDOMAIN.workers.dev"; fi
           npx vite build --base=/${{ github.event.repository.name }}/
       - name: Build develop
         working-directory: develop
         # Its own storage names, for the build only: develop keeps its own history and preferences.
+        # And its own relay.
+        env:
+          SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
         run: |
           npm ci
           npm run typecheck
           npm test
+          if [ -n "$SUBDOMAIN" ]; then export VITE_RELAY_URL="wss://dart-counter-relay-develop.$SUBDOMAIN.workers.dev"; fi
           VITE_STORAGE_NAME=dart-counter-develop npx vite build --base=/${{ github.event.repository.name }}/develop/
       - run: cp -r develop/dist main/dist/develop
       - uses: actions/upload-pages-artifact@v3

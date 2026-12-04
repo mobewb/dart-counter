@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 interface Props {
   open: boolean
@@ -16,8 +16,19 @@ interface Props {
  * A modal confirmation on the native `<dialog>`: it traps focus, closes on
  * Escape and on a tap outside the card, and starts on the safe choice.
  */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel, danger = false, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  cancelLabel,
+  danger = false,
+  onConfirm,
+  onCancel,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  // Unique per dialog: a screen can hold several.
+  const titleId = useId()
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
@@ -29,18 +40,25 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
     <dialog
       ref={ref}
       className="confirm"
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       // Escape closes the dialog natively; keep React's state in step.
-      onCancel={(e) => { e.preventDefault(); onCancel() }}
+      onCancel={(e) => {
+        e.preventDefault()
+        onCancel()
+      }}
       // The dialog box is the backdrop: a click on it, not on the card, is outside.
       onClick={(e) => e.target === e.currentTarget && onCancel()}
     >
       <div className="confirm__card">
-        <h2 id="confirm-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         {children && <p>{children}</p>}
         <div className="confirm__actions">
-          <button className="ghost confirm__cancel" autoFocus onClick={onCancel}>{cancelLabel}</button>
-          <button className={`confirm__ok${danger ? ' is-danger' : ''}`} onClick={onConfirm}>{confirmLabel}</button>
+          <button className="ghost confirm__cancel" autoFocus onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button className={`confirm__ok${danger ? ' is-danger' : ''}`} onClick={onConfirm}>
+            {confirmLabel}
+          </button>
         </div>
       </div>
     </dialog>

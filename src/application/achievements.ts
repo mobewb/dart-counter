@@ -1,6 +1,6 @@
 import type { Dart } from '../domain'
-import { isPlaceholder, playerKey } from './history'
-import { openMatch, type Match } from './match'
+import { isPlaceholder, playerKey, replayOf } from './history'
+import type { Match } from './match'
 import type { FinishedMatch } from './match-repository'
 import { sidesOf } from './match-setup'
 import { gameModes, type GameModeId, type StateOf, type Step } from './modes'
@@ -50,7 +50,8 @@ const VETERAN = 50
 /** Darts a side may take to win Around the Clock for speedClock. */
 const SPEED_CLOCK = 30
 
-const is = (dart: Dart, segment: number, multiplier: number) => dart.segment === segment && dart.multiplier === multiplier
+const is = (dart: Dart, segment: number, multiplier: number) =>
+  dart.segment === segment && dart.multiplier === multiplier
 const same = (a: Dart, b: Dart) => is(a, b.segment, b.multiplier)
 
 type AnyStep = Step<StateOf<GameModeId>>
@@ -74,16 +75,29 @@ function visitAchievements(mode: GameModeId, visit: readonly AnyStep[]): Achieve
   const earned: AchievementId[] = []
   if (darts.every((d) => is(d, 20, 3))) earned.push('oneEighty')
   if (mode === 'cricket' || mode === 'crazy') {
-    const marks = visit.reduce((sum, { dart, before }) => sum + ((before as StateOf<'cricket'>).targets.includes(dart.segment) ? dart.multiplier : 0), 0)
+    const marks = visit.reduce(
+      (sum, { dart, before }) =>
+        sum + ((before as StateOf<'cricket'>).targets.includes(dart.segment) ? dart.multiplier : 0),
+      0,
+    )
     if (marks >= 9) earned.push('nineMarks')
   }
   if (mode === 'killer') {
-    const taken = visit.flatMap((s) => s.events).filter((e) => e.type === 'LifeLost' && e.player !== visit[0]!.side).length
+    const taken = visit
+      .flatMap((s) => s.events)
+      .filter((e) => e.type === 'LifeLost' && e.player !== visit[0]!.side).length
     if (taken >= 3) earned.push('tripleKill')
   }
   const multipliers = new Set(darts.map((d) => d.multiplier))
-  if (a.segment >= 1 && a.segment <= 20 && darts.every((d) => d.segment === a.segment) && multipliers.size === 3) earned.push('shanghai')
-  if (darts.map((d) => (d.multiplier === 1 ? d.segment : 0)).sort((x, y) => x - y).join() === '1,5,20') earned.push('bedAndBreakfast')
+  if (a.segment >= 1 && a.segment <= 20 && darts.every((d) => d.segment === a.segment) && multipliers.size === 3)
+    earned.push('shanghai')
+  if (
+    darts
+      .map((d) => (d.multiplier === 1 ? d.segment : 0))
+      .sort((x, y) => x - y)
+      .join() === '1,5,20'
+  )
+    earned.push('bedAndBreakfast')
   if (a.segment !== 0 && same(a, b) && same(b, c)) earned.push('threeInABed')
   if (darts.every((d) => d.segment === 0)) earned.push('blindfolded')
   return earned
@@ -99,8 +113,13 @@ export function visitHighlight(match: Match): AchievementId | null {
 
 /** Legs this player checked out with this dart. */
 const finishedOn = (steps: readonly AnyStep[], player: number, segment: number, multiplier: number) =>
-  steps.some((s) => s.player === player && is(s.dart, segment, multiplier) &&
-    s.events.some((e) => e.type === 'LegWon') && !s.events.some((e) => e.type === 'RoundLimitReached'))
+  steps.some(
+    (s) =>
+      s.player === player &&
+      is(s.dart, segment, multiplier) &&
+      s.events.some((e) => e.type === 'LegWon') &&
+      !s.events.some((e) => e.type === 'RoundLimitReached'),
+  )
 
 /** What each player earned in one match, by player index; career achievements aside. */
 export function matchAchievements(match: Match, finishedAt: number): Set<AchievementId>[] {
@@ -117,7 +136,10 @@ export function matchAchievements(match: Match, finishedAt: number): Set<Achieve
     if (won && new Date(finishedAt).getHours() < 5) add(player, 'nightOwl')
     switch (setup.mode) {
       case 'x01': {
-        const { stats, setup: { config } } = match as Match<'x01'>
+        const {
+          stats,
+          setup: { config },
+        } = match as Match<'x01'>
         const { highestCheckout, bestLeg } = stats[player]!
         if (highestCheckout >= 100) add(player, 'tonCheckout')
         if (highestCheckout === 170) add(player, 'bigFish')
@@ -161,14 +183,21 @@ interface Career {
 
 /** Adds one match to the careers of its named players. */
 function addMatch(careers: Map<string, Career>, played: Played): void {
-  const match = openMatch(played.setup, played.darts)
+  const match = replayOf(played)
   const { setup, state } = match
   if (state.winner === null) return
   const sides = sidesOf(setup)
   const earned = matchAchievements(match, played.finishedAt)
   setup.names.forEach((name, player) => {
     if (isPlaceholder(name)) return
-    const career = careers.get(playerKey(name)) ?? { name, matches: 0, wins: 0, streak: 0, modes: new Set(), unlocked: new Map() }
+    const career = careers.get(playerKey(name)) ?? {
+      name,
+      matches: 0,
+      wins: 0,
+      streak: 0,
+      modes: new Set(),
+      unlocked: new Map(),
+    }
     careers.set(playerKey(name), career)
     const won = sides[state.winner!]!.includes(player)
     career.name = name.trim()
@@ -211,7 +240,7 @@ export function playerAchievements(history: readonly Played[]): PlayerAchievemen
 export function newlyUnlocked(past: readonly Played[], played: Played): AchievementId[][] {
   const before = careersOf(past)
   const after = careersOf([...past, played])
-  const earned = matchAchievements(openMatch(played.setup, played.darts), played.finishedAt)
+  const earned = matchAchievements(replayOf(played), played.finishedAt)
   const order = (ids: Iterable<AchievementId>) => ACHIEVEMENTS.map((a) => a.id).filter((id) => [...ids].includes(id))
   return played.setup.names.map((name, player) => {
     if (isPlaceholder(name)) return order(earned[player]!)

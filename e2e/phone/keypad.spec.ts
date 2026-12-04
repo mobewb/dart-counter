@@ -1,4 +1,11 @@
-import { expectAllAtLeastTall, expectInside, expectInViewport, expectNoHorizontalOverflow, expectSideBySide, expectStacked } from '../support/geometry'
+import {
+  expectAllAtLeastTall,
+  expectInside,
+  expectInViewport,
+  expectNoHorizontalOverflow,
+  expectSideBySide,
+  expectStacked,
+} from '../support/geometry'
 import { matchScreen, startX01, useKeypad } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -14,7 +21,9 @@ test.beforeEach(async ({ page }) => {
   await useKeypad(page)
 })
 
-test('the keypad replaces the dartboard, below the input switch, with every button big enough to tap', async ({ page }, testInfo) => {
+test('the keypad replaces the dartboard, below the input switch, with every button big enough to tap', async ({
+  page,
+}, testInfo) => {
   const screen = matchScreen(page)
 
   await expect(screen.board).toBeHidden()

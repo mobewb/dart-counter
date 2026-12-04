@@ -27,7 +27,13 @@ interface Props<Value extends string | number> {
  * For screen readers and keyboards it is a radio group: one Tab stop on the
  * picked option, and the arrow keys, Home and End pick another.
  */
-export function SegControl<Value extends string | number>({ label, options, value, onChange, small = false }: Props<Value>) {
+export function SegControl<Value extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  small = false,
+}: Props<Value>) {
   const ref = useRef<HTMLDivElement>(null)
   const [thumb, setThumb] = useState<CSSProperties | null>(null)
   // The first placement jumps into place; only later changes slide.
@@ -41,7 +47,11 @@ export function SegControl<Value extends string | number>({ label, options, valu
     const place = () => {
       const active = control.querySelector<HTMLElement>('button.is-active')
       if (!active) return setThumb(null)
-      setThumb({ width: active.offsetWidth, height: active.offsetHeight, transform: `translate(${active.offsetLeft}px, ${active.offsetTop}px)` })
+      setThumb({
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+        transform: `translate(${active.offsetLeft}px, ${active.offsetTop}px)`,
+      })
     }
     place()
     const observer = new ResizeObserver(place)
@@ -65,7 +75,13 @@ export function SegControl<Value extends string | number>({ label, options, valu
   }
 
   return (
-    <div ref={ref} className={`seg-control seg-control--slider${small ? ' seg-control--small' : ''}`} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    <div
+      ref={ref}
+      className={`seg-control seg-control--slider${small ? ' seg-control--small' : ''}`}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+    >
       {thumb && <i className={`seg-control__thumb${ready ? ' is-ready' : ''}`} style={thumb} aria-hidden />}
       {options.map((o) => {
         const checked = o.value === value

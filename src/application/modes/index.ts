@@ -36,9 +36,12 @@ export function parseSetup(value: unknown): MatchSetup | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const { mode, names, config, teams } = value as Record<string, unknown>
   const valid =
-    typeof mode === 'string' && Object.hasOwn(modules, mode) &&
-    Array.isArray(names) && names.every((name) => typeof name === 'string') &&
-    typeof config === 'object' && config !== null &&
+    typeof mode === 'string' &&
+    Object.hasOwn(modules, mode) &&
+    Array.isArray(names) &&
+    names.every((name) => typeof name === 'string') &&
+    typeof config === 'object' &&
+    config !== null &&
     (teams === undefined || Array.isArray(teams))
   return valid ? (value as MatchSetup) : undefined
 }

@@ -41,12 +41,25 @@ async function phoneSizes(browser: Browser, baseURL: string | undefined) {
   }
 }
 
-test('the remaining score, the thrower and the dart slots are about 1.5× their phone size, all in view', async ({ page, browser, baseURL }, testInfo) => {
+test('the remaining score, the thrower and the dart slots are about 1.5× their phone size, all in view', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
   const [phone, tablet] = await Promise.all([phoneSizes(browser, baseURL), readableSizes(page)])
 
-  expect(tablet.remaining, `the remaining score (${tablet.remaining}px) is not much larger than on the phone (${phone.remaining}px)`).toBeGreaterThanOrEqual(phone.remaining * MIN_GROWTH)
-  expect(tablet.thrower, `the thrower (${tablet.thrower}px) is not much larger than on the phone (${phone.thrower}px)`).toBeGreaterThanOrEqual(phone.thrower * MIN_GROWTH)
-  expect(tablet.slot, `the dart slot (${tablet.slot}px) is not much larger than on the phone (${phone.slot}px)`).toBeGreaterThanOrEqual(phone.slot * MIN_GROWTH)
+  expect(
+    tablet.remaining,
+    `the remaining score (${tablet.remaining}px) is not much larger than on the phone (${phone.remaining}px)`,
+  ).toBeGreaterThanOrEqual(phone.remaining * MIN_GROWTH)
+  expect(
+    tablet.thrower,
+    `the thrower (${tablet.thrower}px) is not much larger than on the phone (${phone.thrower}px)`,
+  ).toBeGreaterThanOrEqual(phone.thrower * MIN_GROWTH)
+  expect(
+    tablet.slot,
+    `the dart slot (${tablet.slot}px) is not much larger than on the phone (${phone.slot}px)`,
+  ).toBeGreaterThanOrEqual(phone.slot * MIN_GROWTH)
   for (const figure of tablet.shown) await expectInViewport(figure)
   await expectNoPageScroll(page)
   await saveScreenshot(page, testInfo, 'x01')

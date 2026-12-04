@@ -1,5 +1,12 @@
 import { isTabletLandscape } from '../support/devices'
-import { boxOf, expectInViewport, expectNoPageScroll, expectSideBySide, expectStacked, viewportOf } from '../support/geometry'
+import {
+  boxOf,
+  expectInViewport,
+  expectNoPageScroll,
+  expectSideBySide,
+  expectStacked,
+  viewportOf,
+} from '../support/geometry'
 import { matchScreen, startX01 } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'

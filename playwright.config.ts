@@ -6,6 +6,8 @@ declare const process: { env: { CI?: string } }
 
 const CI = Boolean(process.env.CI)
 const PORT = 4173
+/** The relay Worker, run locally for the one smoke test over the real network (e2e/party/relay.spec.ts). */
+const RELAY_PORT = 8788
 
 /**
  * Browser tests against the production preview build, one project per
@@ -28,10 +30,21 @@ export default defineConfig<{ device: Device }>({
     name: device.name,
     use: { device, ...emulate(device) },
   })),
-  webServer: {
-    command: `npx vite build && npm run preview -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // Built to reach the local relay below; the other party specs swap in their fake transport.
+      command: `VITE_RELAY_URL=ws://localhost:${RELAY_PORT} npx vite build && npm run preview -- --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !CI,
+      timeout: 120_000,
+    },
+    {
+      // The relay answers 404 at its root, so Playwright waits for the port instead of a URL.
+      command: `npm run relay:dev -- --port ${RELAY_PORT} --ip localhost`,
+      port: RELAY_PORT,
+      env: { WRANGLER_SEND_METRICS: 'false' },
+      reuseExistingServer: !CI,
+      timeout: 60_000,
+    },
+  ],
 })

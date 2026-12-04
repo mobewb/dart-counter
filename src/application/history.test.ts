@@ -17,7 +17,15 @@ function finished(request: MatchRequest, darts: Dart[], at: number): FinishedMat
   const setup = startMatch(request)
   const { state, results, players } = openMatch(setup, darts)
   if (state.winner === null) throw new Error('match is not finished')
-  return { ...newCurrentMatch(setup, 0, `m${at}`), darts, updatedAt: at, finishedAt: at, winner: state.winner, results, players }
+  return {
+    ...newCurrentMatch(setup, 0, `m${at}`),
+    darts,
+    updatedAt: at,
+    finishedAt: at,
+    winner: state.winner,
+    results,
+    players,
+  }
 }
 
 const rules = { startScore: 40, doubleIn: false, doubleOut: true, legsToWinSet: 1, setsToWinMatch: 1 }
@@ -36,7 +44,15 @@ describe('player records', () => {
     ]
     const [ann, bob] = playerRecords(history)
     expect(ann).toMatchObject({ name: 'Ann', matches: 2, wins: 1, lastPlayed: 2 })
-    expect(ann!.modes.x01).toMatchObject({ matches: 2, dartsThrown: 4, points: 60, average: 45, checkouts: 1, checkoutDarts: 4, bestLeg: 1 })
+    expect(ann!.modes.x01).toMatchObject({
+      matches: 2,
+      dartsThrown: 4,
+      points: 60,
+      average: 45,
+      checkouts: 1,
+      checkoutDarts: 4,
+      bestLeg: 1,
+    })
     expect(bob).toMatchObject({ name: 'Bob', matches: 2, wins: 1 })
     expect(bob!.modes.x01).toMatchObject({ dartsThrown: 1, points: 40, checkouts: 1, highestCheckout: 40, bestLeg: 1 })
   })
@@ -50,21 +66,37 @@ describe('player records', () => {
   })
 
   it('counts a team win for every member', () => {
-    const match = finished({ mode: 'x01', names: ['Ann', 'Bob', 'Cid'], teams: [0, 1, 0], options: rules }, [s(20), s(10), s(6), ...repeat(miss, 3), d(2)], 1)
+    const match = finished(
+      { mode: 'x01', names: ['Ann', 'Bob', 'Cid'], teams: [0, 1, 0], options: rules },
+      [s(20), s(10), s(6), ...repeat(miss, 3), d(2)],
+      1,
+    )
     const records = playerRecords([match])
     expect(records.map((r) => [r.name, r.wins])).toEqual(
-      expect.arrayContaining([['Ann', 1], ['Cid', 1], ['Bob', 0]]),
+      expect.arrayContaining([
+        ['Ann', 1],
+        ['Cid', 1],
+        ['Bob', 0],
+      ]),
     )
   })
 
   it('leaves out placeholder names given to unnamed players', () => {
     const match = finished({ mode: 'x01', names: ['Ann', 'Player 2'], options: rules }, [d(20)], 1)
     const other = finished({ mode: 'x01', names: ['Joueur 1', 'Bob'], options: rules }, [d(20)], 2)
-    expect(playerRecords([match, other]).map((r) => r.name).sort()).toEqual(['Ann', 'Bob'])
+    expect(
+      playerRecords([match, other])
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(['Ann', 'Bob'])
   })
 
   it('keeps cricket stats apart from X01', () => {
-    const cricket = finished({ mode: 'cricket', options: {}, names: ['Ann'] }, [t(20), t(19), t(18), t(17), t(16), t(15), d(25), s(25)], 1)
+    const cricket = finished(
+      { mode: 'cricket', options: {}, names: ['Ann'] },
+      [t(20), t(19), t(18), t(17), t(16), t(15), d(25), s(25)],
+      1,
+    )
     const [ann] = playerRecords([cricket])
     expect(ann!.modes.cricket).toEqual({ matches: 1, dartsThrown: 8, marks: 21, marksPerRound: (21 / 8) * 3 })
     expect(ann!.modes.x01).toBeUndefined()
@@ -80,7 +112,11 @@ describe('player records', () => {
   })
 
   it('adds up Killer stats apart from the other modes', () => {
-    const killer = finished({ mode: 'killer', names: ['Ann', 'Bob'], options: { lives: 1 } }, [s(20), s(19), d(20), d(19)], 1)
+    const killer = finished(
+      { mode: 'killer', names: ['Ann', 'Bob'], options: { lives: 1 } },
+      [s(20), s(19), d(20), d(19)],
+      1,
+    )
     const [ann] = playerRecords([killer])
     expect(ann!.modes.killer).toEqual({ matches: 1, dartsThrown: 2, livesTaken: 1, eliminations: 1 })
     expect(ann!.modes.cricket).toBeUndefined()

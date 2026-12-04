@@ -44,9 +44,10 @@ const turned = (model: Model, orientation: Orientation): Device => ({
   name: `${model.name}-${orientation}`,
   kind: model.kind,
   orientation,
-  viewport: orientation === 'portrait'
-    ? { width: model.width, height: model.height }
-    : { width: model.height, height: model.width },
+  viewport:
+    orientation === 'portrait'
+      ? { width: model.width, height: model.height }
+      : { width: model.height, height: model.width },
 })
 
 const bothWays = (model: Model) => [turned(model, 'portrait'), turned(model, 'landscape')]
@@ -56,7 +57,12 @@ export const devices: Device[] = [
   turned(LARGE_PHONE, 'landscape'),
   ...TABLETS.flatMap(bothWays),
   // Landscape, but under 900px wide and over 520px tall: between the landscape layout's bounds.
-  { name: 'small-tablet-landscape', kind: 'small-tablet', orientation: 'landscape', viewport: { width: 800, height: 600 } },
+  {
+    name: 'small-tablet-landscape',
+    kind: 'small-tablet',
+    orientation: 'landscape',
+    viewport: { width: 800, height: 600 },
+  },
 ]
 
 /** The device gets the tablet layouts of spec #10, in either orientation. */

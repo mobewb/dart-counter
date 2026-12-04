@@ -1,4 +1,10 @@
-import { expectInViewport, expectNoHorizontalOverflow, expectNoPageScroll, expectSideBySide, expectStacked } from '../support/geometry'
+import {
+  expectInViewport,
+  expectNoHorizontalOverflow,
+  expectNoPageScroll,
+  expectSideBySide,
+  expectStacked,
+} from '../support/geometry'
 import { matchScreen, startCricket } from '../support/match'
 import { saveScreenshot } from '../support/screenshot'
 import { expect, test } from '../support/test'
@@ -30,7 +36,9 @@ test.describe('in portrait', () => {
 test.describe('in landscape', () => {
   test.skip(({ device }) => device.orientation !== 'landscape')
 
-  test('the dartboard stays in view beside the 8-side scoreboard, which scrolls on its own', async ({ page }, testInfo) => {
+  test('the dartboard stays in view beside the 8-side scoreboard, which scrolls on its own', async ({
+    page,
+  }, testInfo) => {
     const screen = matchScreen(page)
 
     await expectSideBySide(screen.scoreboard, screen.input)

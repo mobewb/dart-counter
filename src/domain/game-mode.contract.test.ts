@@ -19,7 +19,13 @@ const miss: Dart = { segment: 0, multiplier: 1 }
  * settles the match before play (Killer's draw for numbers); its darts are
  * not counted.
  */
-function contract<Config, State extends MatchCore>(name: string, mode: GameMode<Config, State>, config: Config, win: Dart[], opening: Dart[] = []) {
+function contract<Config, State extends MatchCore>(
+  name: string,
+  mode: GameMode<Config, State>,
+  config: Config,
+  win: Dart[],
+  opening: Dart[] = [],
+) {
   const play = (darts: Dart[]) => replayLog(mode.newMatch(config), mode.applyDart, [...opening, ...darts])
 
   describe(`${name} follows the GameMode contract`, () => {
@@ -113,12 +119,15 @@ contract(
   cricketWin,
 )
 
-contract(
-  'Around the Clock',
-  clock.mode,
-  { playerCount: 2, sequence: [1, 2, 3, 25] },
-  [s(1), d(2), t(3), miss, miss, miss, s(25)],
-)
+contract('Around the Clock', clock.mode, { playerCount: 2, sequence: [1, 2, 3, 25] }, [
+  s(1),
+  d(2),
+  t(3),
+  miss,
+  miss,
+  miss,
+  s(25),
+])
 
 contract(
   'Killer',
@@ -128,9 +137,4 @@ contract(
   [s(20), s(19)],
 )
 
-contract(
-  '321',
-  three21.mode,
-  { playerCount: 2 },
-  [t(20), t(20), t(20), miss, miss, miss, t(20), t(20), t(7)],
-)
+contract('321', three21.mode, { playerCount: 2 }, [t(20), t(20), t(20), miss, miss, miss, t(20), t(20), t(7)])

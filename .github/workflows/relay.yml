@@ -1,0 +1,52 @@
+name: Deploy the relay
+
+# The party relay Worker (relay/), deployed with wrangler: main to the
+# `dart-counter-relay` Worker, develop to `dart-counter-relay-develop` (its
+# `develop` env). The Pages workflow builds each app against its relay.
+# Skipped, not failed, until the Cloudflare secrets and the subdomain
+# variable are set: see "Party relay" in the README.
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == 'main' || github.ref_name == 'develop'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+    steps:
+      - name: Check the Cloudflare settings
+        id: settings
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$SUBDOMAIN" ]; then
+            echo "::notice::Relay deploy skipped: set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets and the CLOUDFLARE_WORKERS_SUBDOMAIN variable (see the README)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.settings.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.settings.outputs.ready == 'true'
+        run: npm ci
+      - name: Deploy
+        if: steps.settings.outputs.ready == 'true'
+        # The top-level config is prod; develop deploys its own env.
+        env:
+          TARGET: ${{ github.ref_name == 'main' && '' || 'develop' }}
+        run: npx wrangler deploy --config relay/wrangler.jsonc --env="$TARGET"

@@ -14,7 +14,9 @@ test.beforeEach(async ({ page }) => {
   await startX01(page)
 })
 
-test('the scoreboard and the turn sit side by side above a large dartboard, with no page scroll', async ({ page }, testInfo) => {
+test('the scoreboard and the turn sit side by side above a large dartboard, with no page scroll', async ({
+  page,
+}, testInfo) => {
   const screen = matchScreen(page)
 
   await expectStacked(screen.topbar, screen.scoreboard)

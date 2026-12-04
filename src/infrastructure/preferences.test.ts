@@ -1,10 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { startMatch } from '../application/match-setup'
-import { DEFAULT_SETTINGS, loadEggs, loadLanguage, loadLastSetup, loadSettings, saveEggs, saveLanguage, saveLastSetup, saveSettings } from './preferences'
+import type { HostedParty } from '../application/party/party-store'
+import { createLocalPartyStore } from './party/local-party-store'
+import {
+  clearHostedParty,
+  clearJoinedParty,
+  DEFAULT_SETTINGS,
+  loadEggs,
+  loadHostedParty,
+  loadJoinedParty,
+  loadPartyNames,
+  loadPartySound,
+  partyToken,
+  rememberPartyName,
+  saveHostedParty,
+  saveJoinedParty,
+  savePartySound,
+  loadLanguage,
+  loadLastSetup,
+  loadSettings,
+  saveEggs,
+  saveLanguage,
+  saveLastSetup,
+  saveSettings,
+} from './preferences'
 
 function memoryStore() {
   const data = new Map<string, string>()
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) }
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  }
 }
 
 const failingStore = {
@@ -72,5 +98,118 @@ describe('preferences', () => {
     expect(loadLanguage(['en', 'fr'], failingStore)).toBeUndefined()
     expect(loadLastSetup(failingStore)).toBeUndefined()
     expect(loadSettings(failingStore)).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+describe('party preferences', () => {
+  it('keeps one player token per device, made on first use', () => {
+    const store = memoryStore()
+    const token = partyToken(store)
+    expect(token).toMatch(/^[0-9a-f-]{36}$/)
+    expect(partyToken(store)).toBe(token)
+    expect(partyToken(memoryStore())).not.toBe(token)
+  })
+
+  it('still gives a token where storage is blocked', () => {
+    expect(partyToken(failingStore)).not.toBe('')
+  })
+
+  it('remembers the names used in parties, the latest first, without repeats', () => {
+    const store = memoryStore()
+    expect(loadPartyNames(store)).toEqual([])
+    rememberPartyName('Ann', store)
+    rememberPartyName('Bob', store)
+    rememberPartyName(' ann ', store)
+    expect(loadPartyNames(store)).toEqual(['ann', 'Bob'])
+    expect(loadPartyNames(failingStore)).toEqual([])
+  })
+
+  it('keeps the party this phone hosts over a reload, until it ends', () => {
+    const store = memoryStore()
+    expect(loadHostedParty(store)).toBeUndefined()
+    const lobby = {
+      code: 'ABC234',
+      phase: 'lobby',
+      players: [
+        { name: 'Max', device: 'host', online: true },
+        { name: 'Ann', device: 'guest', online: false },
+      ],
+      bindings: { t: 1 },
+      removed: { gone: 'lobby' },
+    } satisfies HostedParty
+    saveHostedParty(lobby, store)
+    expect(loadHostedParty(store)).toEqual(lobby)
+    const match = {
+      code: 'ABC234',
+      phase: 'match',
+      matchId: 'm1',
+      bindings: { t: 1 },
+      removed: { gone: 'match' },
+      admin: 'Max',
+    } satisfies HostedParty
+    saveHostedParty(match, store)
+    expect(loadHostedParty(store)).toEqual(match)
+    clearHostedParty(store)
+    expect(loadHostedParty(store)).toBeUndefined()
+    expect(loadHostedParty(failingStore)).toBeUndefined()
+  })
+
+  it('keeps the secret of the room this phone hosts with its party, until the party ends', () => {
+    const phone = memoryStore()
+    const before = createLocalPartyStore(phone)
+    expect(before.roomSecret('ABC234')).toBeUndefined()
+    before.saveRoomSecret('ABC234', 's1')
+    before.saveRoomSecret('ABC234', 's2')
+
+    const reloaded = createLocalPartyStore(phone)
+    expect(reloaded.roomSecret('ABC234')).toBe('s2')
+    expect(reloaded.roomSecret('XYZ789')).toBeUndefined()
+    reloaded.clearHosted()
+    expect(reloaded.roomSecret('ABC234')).toBeUndefined()
+    expect(createLocalPartyStore(failingStore).roomSecret('ABC234')).toBeUndefined()
+  })
+
+  it('reads a hosted party saved before removed phones were kept as having none', () => {
+    const store = memoryStore()
+    store.setItem(
+      'dart-counter:hosted-party',
+      JSON.stringify({ code: 'ABC234', phase: 'match', matchId: 'm1', bindings: { t: 1 }, admin: null }),
+    )
+    expect(loadHostedParty(store)).toEqual({
+      code: 'ABC234',
+      phase: 'match',
+      matchId: 'm1',
+      bindings: { t: 1 },
+      removed: {},
+      admin: null,
+    })
+  })
+
+  it('forgets a hosted party it cannot read', () => {
+    const store = memoryStore()
+    store.setItem(
+      'dart-counter:hosted-party',
+      JSON.stringify({ code: 'ABC234', phase: 'match', bindings: { t: 'one' } }),
+    )
+    expect(loadHostedParty(store)).toBeUndefined()
+  })
+
+  it('keeps the party this phone joined, to join it again on a reload, until it leaves', () => {
+    const store = memoryStore()
+    expect(loadJoinedParty(store)).toBeUndefined()
+    saveJoinedParty({ code: 'ABC234', name: 'Ann' }, store)
+    expect(loadJoinedParty(store)).toEqual({ code: 'ABC234', name: 'Ann' })
+    clearJoinedParty(store)
+    expect(loadJoinedParty(store)).toBeUndefined()
+  })
+
+  it("remembers whether a guest's phone has the sound on, off by default", () => {
+    const store = memoryStore()
+    expect(loadPartySound(store)).toBe(false)
+    savePartySound(true, store)
+    expect(loadPartySound(store)).toBe(true)
+    savePartySound(false, store)
+    expect(loadPartySound(store)).toBe(false)
+    expect(loadPartySound(failingStore)).toBe(false)
   })
 })

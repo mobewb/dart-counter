@@ -1,4 +1,5 @@
 export * from './dart'
 export * from './events'
 export * from './game-mode'
+export * from './numbers'
 export * from './round-limit'

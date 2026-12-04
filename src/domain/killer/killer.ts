@@ -40,7 +40,13 @@ export function newMatch(config: KillerConfig): KillerMatch {
   if (config.playerCount < 2) throw new Error('Killer needs at least 2 players')
   return {
     config,
-    players: Array.from({ length: config.playerCount }, () => ({ number: null, lives: config.lives, killer: false, livesTaken: 0, dartsThrown: 0 })),
+    players: Array.from({ length: config.playerCount }, () => ({
+      number: null,
+      lives: config.lives,
+      killer: false,
+      livesTaken: 0,
+      dartsThrown: 0,
+    })),
     phase: 'draw',
     currentPlayer: config.starter ?? 0,
     turnDarts: [],
@@ -78,7 +84,15 @@ function draw(state: KillerMatch, dart: Dart): Move<KillerMatch> {
   const count = players.length
   // The draw ends once it comes back round to the side before the starter; play then begins with the starter.
   const last = currentPlayer === (starter - 1 + count) % count
-  return { state: { ...state, players, phase: last ? 'play' : 'draw', currentPlayer: last ? starter : (currentPlayer + 1) % count }, events }
+  return {
+    state: {
+      ...state,
+      players,
+      phase: last ? 'play' : 'draw',
+      currentPlayer: last ? starter : (currentPlayer + 1) % count,
+    },
+    events,
+  }
 }
 
 /**

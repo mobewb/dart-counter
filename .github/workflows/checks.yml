@@ -1,6 +1,6 @@
 name: Checks
 
-# The prek hooks of .pre-commit-config.yaml (formatting, typecheck, tests) on
+# The prek hooks of .pre-commit-config.yaml (formatting, lint, typecheck, tests) on
 # every push and pull request, plus the commit message check on new commits,
 # and the browser tests in their own job.
 on:

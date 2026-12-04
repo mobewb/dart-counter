@@ -19,19 +19,52 @@ const x01 = (names: string[], over: Partial<typeof rules> = {}, teams?: number[]
 
 describe('X01 stats', () => {
   it('scores a 9-darter-ish leg: 180, 180, 141 checkout', () => {
-    const log = [...repeat(t(20), 3), ...repeat(s(20), 3), ...repeat(t(20), 3), ...repeat(s(20), 3), t(20), t(19), d(12)]
+    const log = [
+      ...repeat(t(20), 3),
+      ...repeat(s(20), 3),
+      ...repeat(t(20), 3),
+      ...repeat(s(20), 3),
+      t(20),
+      t(19),
+      d(12),
+    ]
     const [ann, bob] = matchStats(x01(['Ann', 'Bob']), log)
     expect(ann).toEqual({
-      dartsThrown: 9, points: 501, average: 167, firstNine: 167, highestVisit: 180,
-      tons: 0, tonForties: 1, oneEighties: 2, checkoutDarts: 1, checkouts: 1, highestCheckout: 141, bestLeg: 9,
+      dartsThrown: 9,
+      points: 501,
+      average: 167,
+      firstNine: 167,
+      highestVisit: 180,
+      tons: 0,
+      tonForties: 1,
+      oneEighties: 2,
+      checkoutDarts: 1,
+      checkouts: 1,
+      highestCheckout: 141,
+      bestLeg: 9,
     })
-    expect(bob).toMatchObject({ dartsThrown: 6, average: 60, highestVisit: 60, checkoutDarts: 0, checkouts: 0, bestLeg: null })
+    expect(bob).toMatchObject({
+      dartsThrown: 6,
+      average: 60,
+      highestVisit: 60,
+      checkoutDarts: 0,
+      checkouts: 0,
+      bestLeg: null,
+    })
   })
 
   it('counts a busted visit as darts without points', () => {
     // 40 left: S20 then T20 busts; Ann checks out D20 on her next visit.
     const [ann] = matchStats(x01(['Ann', 'Bob'], { startScore: 40 }), [s(20), t(20), ...repeat(s(1), 3), d(20)])
-    expect(ann).toMatchObject({ dartsThrown: 3, average: 40, highestVisit: 40, checkoutDarts: 3, checkouts: 1, highestCheckout: 40, bestLeg: 3 })
+    expect(ann).toMatchObject({
+      dartsThrown: 3,
+      average: 40,
+      highestVisit: 40,
+      checkoutDarts: 3,
+      checkouts: 1,
+      highestCheckout: 40,
+      bestLeg: 3,
+    })
   })
 
   it('keeps the first nine to the first three visits of each leg', () => {
@@ -42,7 +75,14 @@ describe('X01 stats', () => {
 
   it('restarts the first nine and best leg every leg', () => {
     // Leg 1: Ann D20. Leg 2 is started by Bob: S20 S10 S6, then Ann misses, Bob D2.
-    const [ann, bob] = matchStats(x01(['Ann', 'Bob'], { startScore: 40, legsToWinSet: 2 }), [d(20), s(20), s(10), s(6), ...repeat(miss, 3), d(2)])
+    const [ann, bob] = matchStats(x01(['Ann', 'Bob'], { startScore: 40, legsToWinSet: 2 }), [
+      d(20),
+      s(20),
+      s(10),
+      s(6),
+      ...repeat(miss, 3),
+      d(2),
+    ])
     // Ann's first nine spans both legs: D20 (40 in 1 dart), then 3 misses.
     expect(ann).toMatchObject({ checkouts: 1, bestLeg: 1, firstNine: 30 })
     expect(bob).toMatchObject({ checkouts: 1, bestLeg: 4, highestCheckout: 4, firstNine: 30 })
@@ -62,14 +102,23 @@ describe('X01 stats', () => {
   })
 
   it('credits each team member with their own visits', () => {
-    const stats = matchStats(x01(['Ann', 'Bob', 'Cid', 'Dee'], {}, [0, 1, 0, 1]), [...repeat(t(20), 3), ...repeat(miss, 3), ...repeat(s(1), 3)])
+    const stats = matchStats(x01(['Ann', 'Bob', 'Cid', 'Dee'], {}, [0, 1, 0, 1]), [
+      ...repeat(t(20), 3),
+      ...repeat(miss, 3),
+      ...repeat(s(1), 3),
+    ])
     expect(stats.map((p) => 'highestVisit' in p && p.highestVisit)).toEqual([180, 0, 3, 0])
   })
 })
 
 describe('X01 stats at the round limit', () => {
   it('does not count a leg won at the round limit as a checkout', () => {
-    const setup = startMatch({ mode: 'x01', names: ['Ann', 'Bob'], options: { ...rules, legsToWinSet: 2 }, maxRounds: 1 })
+    const setup = startMatch({
+      mode: 'x01',
+      names: ['Ann', 'Bob'],
+      options: { ...rules, legsToWinSet: 2 },
+      maxRounds: 1,
+    })
     const [ann] = matchStats(setup, [t(20), t(20), t(20), s(1), s(1), s(1)])
     expect(ann).toMatchObject({ checkouts: 0, bestLeg: null, highestCheckout: 0, points: 180 })
   })

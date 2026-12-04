@@ -2,7 +2,12 @@ import { expect, it } from 'vitest'
 import { threeDartAverage } from './stats'
 
 const player = (pointsScored: number, dartsThrown: number) => ({
-  remaining: 0, in: true, legs: 0, sets: 0, dartsThrown, pointsScored,
+  remaining: 0,
+  in: true,
+  legs: 0,
+  sets: 0,
+  dartsThrown,
+  pointsScored,
 })
 
 it('averages points per three darts', () => {

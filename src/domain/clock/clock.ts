@@ -74,7 +74,10 @@ export function applyDart(state: ClockMatch, dart: Dart): Move<ClockMatch> {
   const turnDarts = [...state.turnDarts, dart]
   if (turnDarts.length >= DARTS_PER_TURN) {
     const turnEnded: DomainEvent = { type: 'TurnEnded', player: currentPlayer }
-    return { state: { ...state, players, turnDarts: [], currentPlayer: (currentPlayer + 1) % config.playerCount }, events: [turnEnded] }
+    return {
+      state: { ...state, players, turnDarts: [], currentPlayer: (currentPlayer + 1) % config.playerCount },
+      events: [turnEnded],
+    }
   }
   return { state: { ...state, players, turnDarts }, events: [] }
 }

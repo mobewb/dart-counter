@@ -712,3 +712,27 @@ button.team-badge { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
 }
+
+/* Party: the entries on setup, the host's invite and the lobby's player list. */
+.party-entries { display: flex; flex-wrap: wrap; gap: 8px; }
+.invite { justify-items: center; text-align: center; }
+.qr { width: min(220px, 60vw); aspect-ratio: 1; border-radius: 12px; background: #fff; }
+.room-code { font-family: var(--mono); font-size: 2.2rem; font-weight: 800; letter-spacing: 0.18em; color: var(--accent); }
+.lobby-players { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.lobby-player { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.lobby-player__name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lobby-player__name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-player__status { color: var(--muted); font-size: 0.75rem; }
+.lobby-player__status.is-online { color: var(--accent); }
+.lobby-player__actions { display: flex; flex: none; }
+.lobby-player select { min-width: 0; max-width: 40%; background: rgb(0 0 0 / 0.35); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 8px; font: inherit; }
+
+/* Party: a guest's line in the match's turn: their turn, or watching, and the sound on this phone. */
+.party-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.party-status .hint { margin: 0; flex: 1; min-width: 0; }
+.party-status__sound { margin-left: auto; font-size: 0.8rem; }
+.party-status__sound[aria-pressed='true'] { color: var(--accent); }
+.party-admin { display: grid; gap: 8px; }
+.party-admin summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 0.9rem; min-height: 44px; display: flex; align-items: center; }
+.party-admin[open] { padding-bottom: 8px; }
+.chip--your-turn { background: rgb(198 255 61 / 0.16); color: var(--accent); border: 1px solid rgb(198 255 61 / 0.45); font-weight: 800; }
