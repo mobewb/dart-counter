@@ -42,6 +42,6 @@ export function createAppTransport({ relayUrl = RELAY_URL, store, scope = global
   if (relayUrl === null) return unavailable
   return createWebSocketTransport({
     url: relayUrl,
-    secrets: { get: (code) => store.roomSecret(code), set: (code, secret) => store.saveRoomSecret(code, secret) },
+    store,
   })
 }

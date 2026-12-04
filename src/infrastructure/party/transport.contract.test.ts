@@ -3,8 +3,15 @@ import { startLocalRelay } from '../../../relay/test/local-relay'
 import { drawRoomCode } from '../../application/party/room-code'
 import { isTransportError, type GuestLink, type HostLink, type PartyTransport } from '../../application/party/transport'
 import { createBroadcastChannelTransport } from './broadcast-channel-transport'
+import { createLocalPartyStore } from './local-party-store'
 import { createMemoryTransport } from './memory-transport'
 import { createWebSocketTransport } from './websocket-transport'
+
+/** A device's party store, where a host keeps its room secret. */
+function phoneStore() {
+  const items = new Map<string, string>()
+  return createLocalPartyStore({ getItem: (k) => items.get(k) ?? null, setItem: (k, v) => void items.set(k, v) })
+}
 
 /** A network: every device made from it can reach the others, and no one else. */
 type Network = () => PartyTransport
@@ -47,7 +54,11 @@ const adapters: [string, () => Network][] = [
     'WebSocket relay',
     () => {
       const codes = new Map<string, string>()
-      return () => isolated(createWebSocketTransport({ url: relay.url, timeout: 2_000, keepalive: 50 }), codes)
+      return () =>
+        isolated(
+          createWebSocketTransport({ url: relay.url, timeout: 2_000, keepalive: 50, store: phoneStore() }),
+          codes,
+        )
     },
   ],
 ]

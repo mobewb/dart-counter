@@ -3,6 +3,7 @@ import { unstable_readConfig } from 'wrangler'
 import { startLocalRelay, TEST_LIMITS } from '../../../relay/test/local-relay'
 import { MAX_PLAYERS, startMatch } from '../../application/match-setup'
 import { toWire, type HostMessage } from '../../application/party/protocol'
+import type { PartyStore } from '../../application/party/party-store'
 import { drawRoomCode } from '../../application/party/room-code'
 import {
   isTransportError,
@@ -10,7 +11,8 @@ import {
   type HostLink,
   type TransportFailure,
 } from '../../application/party/transport'
-import { createWebSocketTransport, type RoomSecrets } from './websocket-transport'
+import { createLocalPartyStore } from './local-party-store'
+import { createWebSocketTransport } from './websocket-transport'
 
 let relay: Awaited<ReturnType<typeof startLocalRelay>>
 beforeAll(async () => {
@@ -22,22 +24,23 @@ const open: (HostLink | GuestLink | WebSocket)[] = []
 const track = <L extends HostLink | GuestLink | WebSocket>(link: L) => (open.push(link), link)
 afterEach(() => open.splice(0).forEach((link) => link.close()))
 
-/** A device: its own transport, and the secrets it keeps over reloads. */
-function device(secrets: RoomSecrets = storedSecrets(), socket?: (url: string) => WebSocket) {
-  return createWebSocketTransport({ url: relay.url, timeout: 2_000, secrets, keepalive: 50, socket })
+/** A device: its own transport, and the store where it keeps its room secret over reloads. */
+function device(store: PartyStore = phoneStore(), socket?: (url: string) => WebSocket) {
+  return createWebSocketTransport({ url: relay.url, timeout: 2_000, store, keepalive: 50, socket })
 }
 
 /** A device whose connections the test can cut, as a network blip would. */
 function flakyDevice() {
   const sockets: WebSocket[] = []
-  const secrets = storedSecrets()
-  const transport = device(secrets, (url) => track(sockets[sockets.push(new WebSocket(url)) - 1]!))
-  return { transport, cut: () => sockets.at(-1)!.close(), sockets, secrets }
+  const store = phoneStore()
+  const transport = device(store, (url) => track(sockets[sockets.push(new WebSocket(url)) - 1]!))
+  return { transport, cut: () => sockets.at(-1)!.close(), sockets, store }
 }
 
-function storedSecrets(): RoomSecrets & { map: Map<string, string> } {
-  const map = new Map<string, string>()
-  return { map, get: (c) => map.get(c), set: (c, s) => void map.set(c, s) }
+/** A phone's party store, where it keeps its room secret over reloads. */
+function phoneStore(): PartyStore {
+  const items = new Map<string, string>()
+  return createLocalPartyStore({ getItem: (k) => items.get(k) ?? null, setItem: (k, v) => void items.set(k, v) })
 }
 
 /** A host straight on the relay's wire, whose connection the test can drop as a dying phone would. */
@@ -64,10 +67,10 @@ describe('the WebSocket party transport over the relay', () => {
     const code = drawRoomCode()
     const { socket, secret } = await rawHost(code)
     socket.close()
-    const secrets = storedSecrets()
-    secrets.set(code, secret)
+    const store = phoneStore()
+    store.saveRoomSecret(code, secret)
 
-    const host = track(await device(secrets).host(code, { reclaim: true }))
+    const host = track(await device(store).host(code, { reclaim: true }))
     expect(host.code).toBe(code)
     const peers: string[] = []
     host.onConnect((peer) => peers.push(peer))
@@ -198,9 +201,9 @@ describe('the WebSocket party transport over the relay', () => {
 
     await hostGone
     await expect(device().host(code)).rejects.toSatisfy(isFailure('roomTaken'))
-    const secrets = storedSecrets()
-    secrets.set(code, secret)
-    track(await device(secrets).host(code, { reclaim: true }))
+    const store = phoneStore()
+    store.saveRoomSecret(code, secret)
+    track(await device(store).host(code, { reclaim: true }))
   })
   it('reconnects a host whose connection dropped, under the same code, and its guests come back to it', async () => {
     const code = drawRoomCode()
@@ -227,8 +230,8 @@ describe('the WebSocket party transport over the relay', () => {
 
   it('takes its room back after a reload even when the answer to an earlier try was lost', async () => {
     const code = drawRoomCode()
-    const secrets = storedSecrets()
-    track(await device(secrets).host(code))
+    const store = phoneStore()
+    track(await device(store).host(code))
 
     /** The reloaded page's first connection never hears that the room opened, as on a network that drops it. */
     let lose = true
@@ -245,7 +248,7 @@ describe('the WebSocket party transport over the relay', () => {
         )) as WebSocket['addEventListener']
       return next
     }
-    const reloaded = createWebSocketTransport({ url: relay.url, timeout: 300, secrets, keepalive: 50, socket })
+    const reloaded = createWebSocketTransport({ url: relay.url, timeout: 300, store, keepalive: 50, socket })
     await expect(reloaded.host(code, { reclaim: true })).rejects.toSatisfy(isFailure('unreachable'))
 
     const host = track(await reloaded.host(code, { reclaim: true }))
@@ -259,7 +262,7 @@ describe('the WebSocket party transport over the relay', () => {
     const lost = vi.fn()
     host.onLost(lost)
     // Its secret no longer opens the room, as after the room went to someone else.
-    flaky.secrets.set(code, 'not the secret')
+    flaky.store.saveRoomSecret(code, 'not the secret')
 
     flaky.cut()
     await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce())
@@ -267,12 +270,12 @@ describe('the WebSocket party transport over the relay', () => {
 
   it('tells the host its room is lost when another connection took it back', async () => {
     const code = drawRoomCode()
-    const secrets = storedSecrets()
-    const before = track(await device(secrets).host(code))
+    const store = phoneStore()
+    const before = track(await device(store).host(code))
     const lost = vi.fn()
     before.onLost(lost)
 
-    track(await device(secrets).host(code, { reclaim: true }))
+    track(await device(store).host(code, { reclaim: true }))
     await vi.waitFor(() => expect(lost).toHaveBeenCalledOnce())
   })
 
@@ -289,7 +292,7 @@ describe('the WebSocket party transport over the relay', () => {
 
 describe('a relay that cannot be reached', () => {
   it('fails a guest as unreachable when nothing listens at its URL', async () => {
-    const dead = createWebSocketTransport({ url: 'ws://127.0.0.1:9', timeout: 5_000 })
+    const dead = createWebSocketTransport({ url: 'ws://127.0.0.1:9', timeout: 5_000, store: phoneStore() })
     await expect(dead.join(drawRoomCode())).rejects.toSatisfy(isFailure('unreachable'))
   })
 
@@ -303,7 +306,12 @@ describe('a relay that cannot be reached', () => {
           close() {},
           send() {},
         }) as unknown as WebSocket
-      const dead = createWebSocketTransport({ url: 'wss://relay.invalid', timeout: 10_000, socket: silent })
+      const dead = createWebSocketTransport({
+        url: 'wss://relay.invalid',
+        timeout: 10_000,
+        store: phoneStore(),
+        socket: silent,
+      })
       let outcome: unknown
       void dead.join(drawRoomCode()).then(
         (link) => (outcome = link),

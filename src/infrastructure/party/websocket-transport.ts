@@ -8,22 +8,17 @@ import {
   type PeerId,
   type TransportFailure,
 } from '../../application/party/transport'
+import type { PartyStore } from '../../application/party/party-store'
 import { CLOSE, PING, type FromGuest, type FromHost, type ToGuest, type ToHost } from '../../../relay/src/wire'
 import { listeners } from './listeners'
-
-/** Where a host keeps the secret of each room it opened, to take the room back after a reload. */
-export interface RoomSecrets {
-  get(code: string): string | undefined
-  set(code: string, secret: string): void
-}
 
 interface Options {
   /** The relay's base URL, `ws://` or `wss://`, without a trailing slash. */
   url: string
   /** How long, in ms, to wait for the relay to open a room or let a guest in. */
   timeout?: number
-  /** Kept in memory by default: a reloaded page forgets them unless given a store that lasts. */
-  secrets?: RoomSecrets
+  /** Where the host keeps its room secret, to take its room back after a reload or a drop. */
+  store: Pick<PartyStore, 'roomSecret' | 'saveRoomSecret'>
   /**
    * How often, in ms, to ping the relay, which takes a connection silent
    * for its STALE_MS for gone. One that hears nothing back for three pings
@@ -32,14 +27,6 @@ interface Options {
   keepalive?: number
   /** Opens a connection; the browser's WebSocket by default. */
   socket?: (url: string) => WebSocket
-}
-
-function memorySecrets(): RoomSecrets {
-  const map = new Map<string, string>()
-  return {
-    get: (code) => map.get(code),
-    set: (code, secret) => void map.set(code, secret),
-  }
 }
 
 const send = <F>(socket: WebSocket, frame: F) =>
@@ -114,13 +101,13 @@ const backoff = (attempt: number) => (attempt === 0 ? 0 : Math.min(500 * 2 ** (a
 export function createWebSocketTransport({
   url,
   timeout = 10_000,
-  secrets = memorySecrets(),
+  store,
   keepalive = 2_000,
   socket: openSocket = (url) => new WebSocket(url),
 }: Options): PartyTransport {
   /** Opens the room `code` on the relay, taking it back with its secret if asked; keeps the secret the relay gives. */
   async function openRoom(code: string, reclaim: boolean): Promise<WebSocket> {
-    const keptSecret = reclaim ? secrets.get(code) : undefined
+    const keptSecret = reclaim ? store.roomSecret(code) : undefined
     const query = keptSecret === undefined ? '' : `?secret=${encodeURIComponent(keptSecret)}`
     const outcome = await connect<ToHost>(openSocket(`${url}/rooms/${code}/host${query}`), timeout)
     if (typeof outcome === 'string') throw transportError(outcome)
@@ -128,7 +115,7 @@ export function createWebSocketTransport({
       outcome.socket.close()
       throw transportError('unreachable')
     }
-    secrets.set(code, outcome.first.secret)
+    store.saveRoomSecret(code, outcome.first.secret)
     return outcome.socket
   }
 
