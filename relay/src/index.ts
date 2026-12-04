@@ -22,9 +22,13 @@ export interface Env {
 
 /**
  * What the relay keeps on each connection, across hibernation: `since`, when
- * it connected; `gone` marks one it closed on purpose.
+ * it connected; `closedByRoom` marks one the room closed itself, whose close
+ * is then no news to anyone.
  */
-type Attachment = { since: number; gone?: true } & ({ role: 'host'; id: string } | { role: 'guest'; peer: string })
+type Attachment = { since: number; closedByRoom?: true } & (
+  | { role: 'host'; id: string }
+  | { role: 'guest'; peer: string }
+)
 
 const ROUTE = /^\/rooms\/([^/]+)\/(host|guest)$/
 
@@ -54,14 +58,16 @@ export class Room extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  /** Opens the room for a host: a free code, or a held one taken back with its secret. */
-  private async openHost(socket: WebSocket, presented: string | null) {
-    const secret = await this.ctx.storage.get<string>('secret')
+  /** Opens the room for a host: a free code, or a held one taken back with its secret, `presentedSecret`. */
+  private async openHost(socket: WebSocket, presentedSecret: string | null) {
+    /** The secret of the room's last host, if it is held or was. */
+    const heldSecret = await this.ctx.storage.get<string>('secret')
     const live = await this.host()
     const goneAt = await this.ctx.storage.get<number>('goneAt')
     const held =
-      secret !== undefined && (live !== undefined || (goneAt !== undefined && Date.now() < goneAt + this.env.GRACE_MS))
-    if (held && presented !== secret) return refuse(socket, 'roomTaken')
+      heldSecret !== undefined &&
+      (live !== undefined || (goneAt !== undefined && Date.now() < goneAt + this.env.GRACE_MS))
+    if (held && presentedSecret !== heldSecret) return refuse(socket, 'roomTaken')
     if (live) close(live, 'replaced')
     // The guests of a host it replaces come back to the new one, which then hears them connect.
     this.guests().forEach((guest) => close(guest, 'hostGone'))
@@ -69,12 +75,12 @@ export class Room extends DurableObject<Env> {
     const id = crypto.randomUUID()
     // A room taken back keeps its secret: if the host never hears `opened`, as on a network that drops it,
     // the secret it holds still takes the room back next time. Only a fresh room gets a new one.
-    const fresh = held ? secret : crypto.randomUUID()
-    await this.ctx.storage.put({ secret: fresh, host: id })
+    const secret = held ? heldSecret : crypto.randomUUID()
+    await this.ctx.storage.put({ secret, host: id })
     await this.ctx.storage.delete('goneAt')
     this.ctx.acceptWebSocket(socket, ['host'])
     socket.serializeAttachment({ role: 'host', id, since: Date.now() } satisfies Attachment)
-    sendTo<ToHost>(socket, { t: 'opened', secret: fresh })
+    sendTo<ToHost>(socket, { t: 'opened', secret })
     await this.schedule()
   }
 
@@ -113,7 +119,7 @@ export class Room extends DurableObject<Env> {
 
   override async webSocketClose(socket: WebSocket) {
     const from = attachment(socket)
-    if (!from.gone) await this.left(from)
+    if (!from.closedByRoom) await this.left(from)
   }
 
   override async webSocketError(socket: WebSocket) {
@@ -147,7 +153,7 @@ export class Room extends DurableObject<Env> {
     const now = Date.now()
     for (const socket of this.ctx.getWebSockets()) {
       const from = attachment(socket)
-      if (from.gone) continue
+      if (from.closedByRoom) continue
       const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0
       if (now - Math.max(from.since, pinged) <= this.env.STALE_MS) continue
       close(socket, 'stale')
@@ -157,7 +163,7 @@ export class Room extends DurableObject<Env> {
 
   /** The next alarm: a check for silent connections while anyone is connected, else the end of the grace period. */
   private async schedule() {
-    const connected = this.ctx.getWebSockets().some((socket) => !attachment(socket).gone)
+    const connected = this.ctx.getWebSockets().some((socket) => !attachment(socket).closedByRoom)
     const goneAt = await this.ctx.storage.get<number>('goneAt')
     const next = connected
       ? Date.now() + this.env.STALE_MS / 2
@@ -191,16 +197,16 @@ export class Room extends DurableObject<Env> {
     if (id === undefined) return undefined
     return this.ctx.getWebSockets('host').find((socket) => {
       const a = attachment(socket)
-      return a.role === 'host' && a.id === id && !a.gone
+      return a.role === 'host' && a.id === id && !a.closedByRoom
     })
   }
 
   private guests(): WebSocket[] {
-    return this.ctx.getWebSockets('guest').filter((socket) => !attachment(socket).gone)
+    return this.ctx.getWebSockets('guest').filter((socket) => !attachment(socket).closedByRoom)
   }
 
   private guest(peer: string): WebSocket | undefined {
-    return this.ctx.getWebSockets(peer).find((socket) => !attachment(socket).gone)
+    return this.ctx.getWebSockets(peer).find((socket) => !attachment(socket).closedByRoom)
   }
 }
 
@@ -219,7 +225,7 @@ type Reason = keyof typeof CLOSE
 
 /** Closes a connection the room keeps, marked so its close is no news to anyone. */
 function close(socket: WebSocket, reason: Reason) {
-  socket.serializeAttachment({ ...attachment(socket), gone: true })
+  socket.serializeAttachment({ ...attachment(socket), closedByRoom: true })
   sendTo(socket, { t: 'closed', reason })
   try {
     socket.close(CLOSE[reason], reason)

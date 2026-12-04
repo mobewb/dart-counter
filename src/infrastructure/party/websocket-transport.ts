@@ -120,8 +120,8 @@ export function createWebSocketTransport({
 }: Options): PartyTransport {
   /** Opens the room `code` on the relay, taking it back with its secret if asked; keeps the secret the relay gives. */
   async function openRoom(code: string, reclaim: boolean): Promise<WebSocket> {
-    const secret = reclaim ? secrets.get(code) : undefined
-    const query = secret === undefined ? '' : `?secret=${encodeURIComponent(secret)}`
+    const keptSecret = reclaim ? secrets.get(code) : undefined
+    const query = keptSecret === undefined ? '' : `?secret=${encodeURIComponent(keptSecret)}`
     const outcome = await connect<ToHost>(openSocket(`${url}/rooms/${code}/host${query}`), timeout)
     if (typeof outcome === 'string') throw transportError(outcome)
     if (outcome.first.t !== 'opened') {
