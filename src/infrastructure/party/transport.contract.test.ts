@@ -56,7 +56,7 @@ const adapters: [string, () => Network][] = [
     'WebSocket relay',
     () => {
       const codes = new Map<string, string>()
-      return () => isolated(createWebSocketTransport({ url: relay.url, timeout: 2_000 }), codes)
+      return () => isolated(createWebSocketTransport({ url: relay.url, timeout: 2_000, keepalive: 50 }), codes)
     },
   ],
 ]

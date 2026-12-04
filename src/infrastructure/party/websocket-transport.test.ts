@@ -15,13 +15,20 @@ const track = <L extends HostLink | GuestLink | WebSocket>(link: L) => (open.pus
 afterEach(() => open.splice(0).forEach((link) => link.close()))
 
 /** A device: its own transport, and the secrets it keeps over reloads. */
-function device(secrets: RoomSecrets = storedSecrets()) {
-  return createWebSocketTransport({ url: relay.url, timeout: 2_000, secrets })
+function device(secrets: RoomSecrets = storedSecrets(), socket?: (url: string) => WebSocket) {
+  return createWebSocketTransport({ url: relay.url, timeout: 2_000, secrets, keepalive: 50, socket })
+}
+
+/** A device whose connections the test can cut, as a network blip would. */
+function flakyDevice() {
+  const sockets: WebSocket[] = []
+  const transport = device(storedSecrets(), (url) => track(sockets[sockets.push(new WebSocket(url)) - 1]!))
+  return { transport, cut: () => sockets.at(-1)!.close(), sockets }
 }
 
 function storedSecrets(): RoomSecrets & { map: Map<string, string> } {
   const map = new Map<string, string>()
-  return { map, get: (c) => map.get(c), set: (c, s) => void map.set(c, s), delete: (c) => void map.delete(c) }
+  return { map, get: (c) => map.get(c), set: (c, s) => void map.set(c, s) }
 }
 
 /** A host straight on the relay's wire, whose connection the test can drop as a dying phone would. */
@@ -32,6 +39,13 @@ async function rawHost(code: string): Promise<{ socket: WebSocket; secret: strin
   )
   expect(first.t).toBe('opened')
   return { socket, secret: first.secret }
+}
+
+/** A guest straight on the relay's wire that never pings, as a phone gone to sleep. */
+async function rawGuest(code: string): Promise<WebSocket> {
+  const socket = track(new WebSocket(`${relay.url}/rooms/${code}/guest`))
+  await new Promise((resolve) => socket.addEventListener('message', resolve, { once: true }))
+  return socket
 }
 
 const isFailure = (failure: 'roomTaken' | 'unreachable') => (e: unknown) => isTransportError(e, failure)
@@ -124,5 +138,72 @@ describe('the WebSocket party transport over the relay', () => {
     await expect(device().join(code)).rejects.toSatisfy(isFailure('unreachable'))
     guests[0]!.close()
     await vi.waitFor(async () => track(await device().join(code)))
+  })
+  it('notices a guest gone silent, as a phone asleep, and tells the host', async () => {
+    const code = drawRoomCode()
+    const host = track(await device().host(code))
+    const peers: string[] = []
+    const left: string[] = []
+    host.onConnect((peer) => peers.push(peer))
+    host.onDisconnect((peer) => left.push(peer))
+    const awake = track(await device().join(code))
+    await rawGuest(code)
+    await vi.waitFor(() => expect(peers).toHaveLength(2))
+
+    await vi.waitFor(() => expect(left).toHaveLength(1), { timeout: TEST_LIMITS.STALE_MS * 4 })
+    // The guest that pings stays in.
+    await new Promise((resolve) => setTimeout(resolve, TEST_LIMITS.STALE_MS * 2))
+    expect(left).toHaveLength(1)
+    const heard: unknown[] = []
+    awake.onMessage((message) => heard.push(message))
+    host.send(
+      peers.find((peer) => !left.includes(peer))!,
+      'still here',
+    )
+    await vi.waitFor(() => expect(heard).toEqual(['still here']))
+  })
+  it('notices a host gone silent, tells its guests, and keeps the room for it', async () => {
+    const code = drawRoomCode()
+    const { secret } = await rawHost(code)
+    const guest = track(await device().join(code))
+    const hostGone = new Promise((resolve) => guest.onDisconnect(() => resolve(undefined)))
+
+    await hostGone
+    await expect(device().host(code)).rejects.toSatisfy(isFailure('roomTaken'))
+    const secrets = storedSecrets()
+    secrets.set(code, secret)
+    track(await device(secrets).host(code, { reclaim: true }))
+  })
+  it('reconnects a host whose connection dropped, under the same code, and its guests come back to it', async () => {
+    const code = drawRoomCode()
+    const flaky = flakyDevice()
+    const host = track(await flaky.transport.host(code))
+    const peers: string[] = []
+    host.onConnect((peer) => peers.push(peer))
+    const left: string[] = []
+    host.onDisconnect((peer) => left.push(peer))
+    const before = track(await device().join(code))
+    const hostGone = new Promise((resolve) => before.onDisconnect(() => resolve(undefined)))
+    await vi.waitFor(() => expect(peers).toHaveLength(1))
+
+    flaky.cut()
+    await hostGone
+    await vi.waitFor(() => expect(left).toEqual(peers))
+    const after = await vi.waitFor(async () => track(await device().join(code)), { timeout: 3_000 })
+    await vi.waitFor(() => expect(peers).toHaveLength(2))
+    const heard: unknown[] = []
+    after.onMessage((message) => heard.push(message))
+    host.send(peers[1]!, 'welcome back')
+    await vi.waitFor(() => expect(heard).toEqual(['welcome back']))
+  })
+
+  it('stops reconnecting once the host closed the room', async () => {
+    const code = drawRoomCode()
+    const flaky = flakyDevice()
+    const host = await flaky.transport.host(code)
+    host.close()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(flaky.sockets).toHaveLength(1)
+    track(await device().host(code))
   })
 })

@@ -13,7 +13,7 @@ export type ToHost =
   | { t: 'message'; peer: string; data: string }
   | { t: 'disconnect'; peer: string }
   | { t: 'refused'; reason: 'tooBig' }
-  | { t: 'closed'; reason: 'replaced' | 'roomClosed' }
+  | { t: 'closed'; reason: 'replaced' | 'roomClosed' | 'stale' }
 
 /** From a host to the relay. */
 export type FromHost = { t: 'send'; peer: string; data: string } | { t: 'drop'; peer: string } | { t: 'close' }
@@ -23,7 +23,7 @@ export type ToGuest =
   | { t: 'joined' }
   | { t: 'message'; data: string }
   | { t: 'refused'; reason: 'tooBig' }
-  | { t: 'closed'; reason: 'hostGone' | 'dropped' | 'roomClosed' }
+  | { t: 'closed'; reason: 'hostGone' | 'dropped' | 'roomClosed' | 'stale' }
 
 /** From a guest to the relay. */
 export type FromGuest = { t: 'send'; data: string }
@@ -48,7 +48,18 @@ export const CLOSE = {
   roomClosed: 4005,
   /** The host's room was taken back with its secret, from another connection. */
   replaced: 4006,
+  /** The connection went silent, as a phone asleep: it sent no ping for too long. */
+  stale: 4007,
 } as const
+
+/**
+ * The keepalive: every connection sends PING, a bare string rather than a
+ * frame, every few seconds, and the relay answers PONG without waking the
+ * room. A connection silent for longer than the relay's STALE_MS is closed
+ * as gone; one that hears nothing, not even a PONG, for as long closes itself.
+ */
+export const PING = 'ping'
+export const PONG = 'pong'
 
 /** Letters and digits that can't be misread: no 0/O, 1/I/L. Six of them make a room code. */
 export const ROOM_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/

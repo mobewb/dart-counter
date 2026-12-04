@@ -1,7 +1,7 @@
 import { createTestHarness } from 'wrangler'
 
 /** Limits small enough for tests to reach them quickly. */
-export const TEST_LIMITS = { GRACE_MS: 400, MAX_GUESTS: 3, MAX_MESSAGE_BYTES: 1024 }
+export const TEST_LIMITS = { GRACE_MS: 400, MAX_GUESTS: 3, MAX_MESSAGE_BYTES: 1024, STALE_MS: 300 }
 
 /**
  * Runs the relay Worker locally (workerd, through wrangler's test harness),

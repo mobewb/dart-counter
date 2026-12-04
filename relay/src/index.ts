@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { CLOSE, ROOM_CODE, type ToGuest, type ToHost } from './wire'
+import { CLOSE, PING, PONG, ROOM_CODE, type ToGuest, type ToHost } from './wire'
 
 /*
  * The party relay. One Durable Object per room code holds the room's host
@@ -15,10 +15,15 @@ export interface Env {
   MAX_GUESTS: number
   /** The largest frame, in bytes, the relay forwards. */
   MAX_MESSAGE_BYTES: number
+  /** How long, in ms, a connection may stay silent (no ping) before the room takes it for gone. */
+  STALE_MS: number
 }
 
-/** What the relay keeps on each connection, across hibernation. `gone` marks one it closed on purpose. */
-type Attachment = { role: 'host'; id: string; gone?: true } | { role: 'guest'; peer: string; gone?: true }
+/**
+ * What the relay keeps on each connection, across hibernation: `since`, when
+ * it connected; `gone` marks one it closed on purpose.
+ */
+type Attachment = { since: number; gone?: true } & ({ role: 'host'; id: string } | { role: 'guest'; peer: string })
 
 const ROUTE = /^\/rooms\/([^/]+)\/(host|guest)$/
 
@@ -34,6 +39,12 @@ export default {
 } satisfies ExportedHandler<Env>
 
 export class Room extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    // Answered without waking the room: pings cost nothing while the room hibernates.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
+  }
+
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket]
@@ -59,10 +70,10 @@ export class Room extends DurableObject<Env> {
     const fresh = crypto.randomUUID()
     await this.ctx.storage.put({ secret: fresh, host: id })
     await this.ctx.storage.delete('goneAt')
-    await this.ctx.storage.deleteAlarm()
     this.ctx.acceptWebSocket(socket, ['host'])
-    socket.serializeAttachment({ role: 'host', id } satisfies Attachment)
+    socket.serializeAttachment({ role: 'host', id, since: Date.now() } satisfies Attachment)
     sendTo<ToHost>(socket, { t: 'opened', secret: fresh })
+    await this.schedule()
   }
 
   /** Lets a guest into the room, if a host is there and the room has space. */
@@ -72,7 +83,7 @@ export class Room extends DurableObject<Env> {
     if (this.guests().length >= this.env.MAX_GUESTS) return refuse(socket, CLOSE.roomFull, 'roomFull')
     const peer = crypto.randomUUID()
     this.ctx.acceptWebSocket(socket, ['guest', peer])
-    socket.serializeAttachment({ role: 'guest', peer } satisfies Attachment)
+    socket.serializeAttachment({ role: 'guest', peer, since: Date.now() } satisfies Attachment)
     sendTo<ToGuest>(socket, { t: 'joined' })
     sendTo<ToHost>(host, { t: 'connect', peer })
   }
@@ -100,7 +111,27 @@ export class Room extends DurableObject<Env> {
 
   override async webSocketClose(socket: WebSocket) {
     const from = attachment(socket)
-    if (from.gone) return
+    if (!from.gone) await this.left(from)
+  }
+
+  override async webSocketError(socket: WebSocket) {
+    await this.webSocketClose(socket)
+  }
+
+  /**
+   * Every few seconds while anyone is connected: connections gone silent are
+   * closed, as phones asleep. Then, once the grace period is over and no host
+   * took the room back, the code is free.
+   */
+  override async alarm() {
+    await this.closeStale()
+    const goneAt = await this.ctx.storage.get<number>('goneAt')
+    if (goneAt !== undefined && Date.now() >= goneAt + this.grace) await this.ctx.storage.deleteAll()
+    await this.schedule()
+  }
+
+  /** A connection left the room: a guest's host hears of it, a host's guests are told and the room waits for it. */
+  private async left(from: Attachment) {
     if (from.role === 'guest') {
       const host = await this.host()
       if (host) sendTo<ToHost>(host, { t: 'disconnect', peer: from.peer })
@@ -109,14 +140,26 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  override async webSocketError(socket: WebSocket) {
-    await this.webSocketClose(socket)
+  /** Closes the connections that sent no ping for longer than STALE_MS, and tells whom it concerns. */
+  private async closeStale() {
+    const now = Date.now()
+    for (const socket of this.ctx.getWebSockets()) {
+      const from = attachment(socket)
+      if (from.gone) continue
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0
+      if (now - Math.max(from.since, pinged) <= this.stale) continue
+      close(socket, CLOSE.stale, 'stale')
+      await this.left(from)
+    }
   }
 
-  /** The grace period is over and no host took the room back: the code is free. */
-  override async alarm() {
+  /** The next alarm: a check for silent connections while anyone is connected, else the end of the grace period. */
+  private async schedule() {
+    const connected = this.ctx.getWebSockets().some((socket) => !attachment(socket).gone)
     const goneAt = await this.ctx.storage.get<number>('goneAt')
-    if (goneAt !== undefined && Date.now() >= goneAt + this.grace) await this.ctx.storage.deleteAll()
+    const next = connected ? Date.now() + this.stale / 2 : goneAt !== undefined ? goneAt + this.grace : undefined
+    if (next === undefined) await this.ctx.storage.deleteAlarm()
+    else await this.ctx.storage.setAlarm(next)
   }
 
   /** The host's connection dropped: its guests are told, and the room waits for it with its secret. */
@@ -125,7 +168,7 @@ export class Room extends DurableObject<Env> {
     const now = Date.now()
     await this.ctx.storage.delete('host')
     await this.ctx.storage.put('goneAt', now)
-    await this.ctx.storage.setAlarm(now + this.grace)
+    await this.schedule()
   }
 
   /** The host ended the room: every guest is disconnected and the code is free. */
@@ -138,6 +181,10 @@ export class Room extends DurableObject<Env> {
 
   private get grace() {
     return Number(this.env.GRACE_MS)
+  }
+
+  private get stale() {
+    return Number(this.env.STALE_MS)
   }
 
   /** The room's current host connection, if it has one. */

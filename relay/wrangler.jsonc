@@ -16,6 +16,9 @@
     "MAX_GUESTS": 24,
     // The largest message, in bytes, the relay forwards.
     "MAX_MESSAGE_BYTES": 65536,
+    // How long, in ms, a connection may go without a ping before the room takes it for gone (a phone asleep).
+    // The room checks every STALE_MS / 2, so a sleeping phone shows offline within about 1.5 × STALE_MS.
+    "STALE_MS": 6000,
   },
   "observability": { "enabled": true },
 }
