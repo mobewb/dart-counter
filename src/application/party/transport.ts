@@ -46,7 +46,10 @@ export interface PartyTransport {
   /**
    * Opens a room under `code`. Fails with `roomTaken` if another host holds it.
    * With `reclaim`, the code is this host's own from before a reload: the
-   * transport keeps trying for a few seconds while the dead host's hold expires.
+   * transport takes it back with the room secret it kept, while the room
+   * waits for its dropped host, even from a host connection still open; it
+   * fails with `roomTaken` without the right secret. Once open, a dropped
+   * connection is taken back the same way (see HostLink.onLost).
    */
   host(code: string, options?: HostOptions): Promise<HostLink>
   /**
