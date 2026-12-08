@@ -10,6 +10,7 @@ import {
 } from '../application/match-setup'
 import { modules, type MatchSetup, type Sides } from '../application/modes'
 import type { Settings } from '../infrastructure/preferences'
+import { useBack } from './back'
 import { useCelebrate, useTaps } from './celebrate'
 import { useI18n } from './i18n'
 import { Logo } from './Logo'
@@ -103,6 +104,8 @@ export function Setup({ initial, onStart, onHistory, settings, onSettings, onHos
     setStep(next)
     window.scrollTo(0, 0)
   }
+  // The game step is the app's first screen: Back leaves the app from there.
+  useBack(step === 'players' ? () => goTo('game') : null)
 
   const resize = (count: number) => {
     setNames((prev) => Array.from({ length: count }, (_, i) => prev[i] ?? ''))
