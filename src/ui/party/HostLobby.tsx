@@ -21,6 +21,7 @@ import {
 import type { PartyStore } from '../../application/party/party-store'
 import type { PartyPlayer } from '../../application/party/protocol'
 import { isTransportError, type PartyTransport } from '../../application/party/transport'
+import { useBack } from '../back'
 import { useI18n } from '../i18n'
 import { inviteLink } from '../route'
 import { GameSettingsCards, Toggle, useGameSettings, type GameSettings } from '../setup-controls'
@@ -118,6 +119,7 @@ export function HostLobby({ transport, store, initial, reopened, onStart, onLeav
   // A sleeping host would drop every guest.
   useWakeLock(true)
   const game = useGameSettings(initial)
+  useBack(onLeave)
 
   return (
     <main className="screen setup party">

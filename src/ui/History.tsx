@@ -11,6 +11,7 @@ import { sideNames } from '../application/match-setup'
 import type { FamilyId } from '../application/modes'
 import { achievementCopy, EGGS, eggCopy } from './achievement-copy'
 import { useCelebrate } from './celebrate'
+import { useBack } from './back'
 import { ConfirmDialog } from './ConfirmDialog'
 import { LOCALE, useI18n, type Key } from './i18n'
 import { recordChips, registry } from './registry'
@@ -237,6 +238,7 @@ export function History({ repository, onBack }: Props) {
   const [tab, setTab] = useState<'players' | 'achievements' | 'matches'>('players')
   // The match waiting for the delete to be confirmed.
   const [deleting, setDeleting] = useState<string | null>(null)
+  useBack(onBack)
 
   useEffect(() => {
     loadHistory(repository).then(setMatches, () => setMatches([]))

@@ -5,6 +5,7 @@ import { toMatchSetup, type GameModeId, type Setup } from '../application/modes'
 import { winningDarts } from '../application/winning-darts'
 import type { Dart } from '../domain'
 import { achievementCopy } from './achievement-copy'
+import { useBack } from './back'
 import { useCelebrate, useTaps } from './celebrate'
 import { ConfirmDialog } from './ConfirmDialog'
 import { dartLabel, spokenDart } from './dartLabel'
@@ -166,6 +167,10 @@ export function MatchScreen<K extends GameModeId>({
   const [quitting, setQuitting] = useState(false)
   // Nothing to lose before the first dart, so no need to ask.
   const quit = () => (dartCount === 0 ? onExit() : setQuitting(true))
+  // Back is the quit button: it asks first. A won solo match has nothing left to lose, so it goes straight to a new game.
+  useBack(() =>
+    quitting ? setQuitting(false) : finished && exit === QUIT ? onExit() : finished ? setQuitting(true) : quit(),
+  )
 
   return (
     <main className={`screen game${view.wideScoreboard ? ' game--wide-scoreboard' : ''}`}>

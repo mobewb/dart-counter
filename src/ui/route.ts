@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { readRoomCode } from '../application/party/room-code'
+import { replaceUrl } from './back'
 
 /**
  * The app has no router: screens follow its state. The one exception is the
@@ -30,8 +31,8 @@ export function useRoute(): [Route, (route: Route) => void] {
   }, [])
   const go = (next: Route) => {
     const hash = next.screen === 'home' ? '' : next.code ? `${JOIN}/${next.code}` : JOIN
-    // Replaced, not pushed: the back button leaves the app's screens alone, as it does everywhere else.
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`)
+    // Replaced, not pushed: Back follows the screens (see back.ts), not the address bar.
+    replaceUrl(`${location.pathname}${location.search}${hash}`)
     setRoute(next)
   }
   return [route, go]
