@@ -5,6 +5,7 @@ import { readRoomCode } from '../../application/party/room-code'
 import { isTransportError, type PartyTransport } from '../../application/party/transport'
 import type { MatchRepository } from '../../application/match-repository'
 import type { PartyStore } from '../../application/party/party-store'
+import { useBack } from '../back'
 import { useI18n } from '../i18n'
 import { GuestMatchScreen } from './PartyMatch'
 
@@ -140,6 +141,7 @@ export function JoinParty({ transport, repository, store, code, onJoined, onLeav
 /** The join screen's frame, up to the match. */
 function Shell({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
   const { t } = useI18n()
+  useBack(onLeave)
   return (
     <main className="screen setup party">
       <header className="topbar">
