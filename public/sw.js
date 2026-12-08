@@ -12,6 +12,14 @@ const CACHE = `${CACHE_VERSION} ${self.registration.scope}`
 const LEGACY_CACHE = 'dart-counter-v1'
 const SHELL = './'
 const SHELL_PATH = new URL(SHELL, location.href).pathname
+/**
+ * Cached files are matched by URL alone. The page loads its build files with
+ * `crossorigin`, so they are requested with an Origin header the cached copy
+ * (fetched by this worker) lacked: a server answering `Vary: Origin` would
+ * make every lookup miss, and the app a blank page offline. Build files are
+ * named by their content, so the URL is all that tells them apart.
+ */
+const MATCH = { ignoreVary: true }
 
 /**
  * Caches the page and every file it links to, and drops cached files the
@@ -64,10 +72,10 @@ self.addEventListener('fetch', (event) => {
           if (response.ok) event.waitUntil(syncCache(response.clone()).catch(() => {}))
           return response
         })
-        .catch(async () => (await caches.match(SHELL)) ?? Response.error()),
+        .catch(async () => (await caches.match(SHELL, MATCH)) ?? Response.error()),
     )
     return
   }
 
-  event.respondWith(caches.match(request).then((cached) => cached ?? fetch(request)))
+  event.respondWith(caches.match(request, MATCH).then((cached) => cached ?? fetch(request)))
 })
